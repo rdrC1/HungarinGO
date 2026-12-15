@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Download the official érettségi papers (feladatlap + javítási útmutató) from oktatas.hu.
+
+Crawls the Oktatási Hivatal archive pages, keeps the four subjects HungarinGO covers
+(magyar nyelv és irodalom, matematika, történelem, angol nyelv), both levels, for the
+last N years, and stores the PDFs plus a manifest.
+
+    python3 pipeline/fetch.py --out data/raw --years 10
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from datetime import date
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+
+import requests
+from bs4 import BeautifulSoup
+
+START = "https://www.oktatas.hu/kozneveles/erettsegi/feladatsorok"
+UA = {"User-Agent": "Mozilla/5.0 (HungarinGO data pipeline)"}
+
+# Filename subject codes used by the Oktatási Hivatal -> our subject ids
+SUBJECT_CODES = {
+    "magyir": "magyar",
+    "magy": "magyar",
+    "mat": "mat",
+    "tort": "tort",
+    "ang": "angol",
+    "angol": "angol",
+}
+# e.g. k_mat_23maj_fl.pdf, e_magyir_19okt_ut.pdf, k_ang_22maj_fl1.pdf, k_ang_24maj_fl.mp3/zip
+FILE_RE = re.compile(
+    r"^(?P<lvl>[ke])_(?P<subj>[a-z]+?)_(?P<yy>\d{2})(?P<sess>maj|okt|feb)_(?P<kind>[a-z]+)(?P<num>\d*)\.(?P<ext>pdf|zip|mp3)$",
+    re.I,
+)
+
+
+def session_get(s: requests.Session, url: str, **kw) -> requests.Response:
+    for attempt in range(5):
+        try:
+            r = s.get(url, timeout=60, **kw)
+            if r.status_code < 500:
+                return r
+        except requests.RequestException as e:  # pragma: no cover - network
+            err = e
+        time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"failed: {url} ({locals().get('err')})")
+
+
+def crawl(s: requests.Session, min_year: int) -> set[str]:
+    """Breadth-first crawl of the archive pages; returns links to downloadable files."""
+    seen: set[str] = set()
+    files: set[str] = set()
+    queue = [START]
+    while queue:
+        url = queue.pop(0)
+        if url in seen:
+            continue
+        seen.add(url)
+        r = session_get(s, url, headers=UA)
+        if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
+            continue
+        soup = BeautifulSoup(r.text, "html.parser")
+        for a in soup.find_all("a", href=True):
+            href = urljoin(url, a["href"].strip())
+            p = urlparse(href)
+            name = p.path.rsplit("/", 1)[-1]
+            if p.netloc.endswith("educatio.hu") and FILE_RE.match(name):
+                files.add(href.split("#")[0])
+            elif p.netloc == "www.oktatas.hu" and p.path.startswith("/kozneveles/erettsegi/feladatsorok"):
+                # only follow session pages from the years we want
+                m = re.search(r"(20\d{2})", p.path)
+                if m and int(m.group(1)) < min_year:
+                    continue
+                queue.append(href.split("#")[0].split("?")[0])
+        print(f"  crawled {url} -> {len(files)} files", file=sys.stderr)
+    return files
+
+
+def classify(url: str):
+    name = urlparse(url).path.rsplit("/", 1)[-1]
+    m = FILE_RE.match(name)
+    if not m:
+        return None
+    subj = SUBJECT_CODES.get(m["subj"].lower())
+    if not subj:
+        return None
+    return {
+        "url": url,
+        "name": name.lower(),
+        "level": "kozep" if m["lvl"].lower() == "k" else "emelt",
+        "subject": subj,
+        "year": 2000 + int(m["yy"]),
+        "session": m["sess"].lower(),
+        "kind": m["kind"].lower(),
+        "num": m["num"] or "",
+        "ext": m["ext"].lower(),
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="data/raw")
+    ap.add_argument("--years", type=int, default=10)
+    ap.add_argument("--no-download", action="store_true")
+    args = ap.parse_args()
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    min_year = date.today().year - args.years + 1
+    s = requests.Session()
+
+    print(f"Crawling {START} (years >= {min_year}) …", file=sys.stderr)
+    links = crawl(s, min_year)
+    items = [c for c in map(classify, sorted(links)) if c and c["year"] >= min_year]
+    print(f"{len(items)} relevant files", file=sys.stderr)
+
+    for it in items:
+        # audio is large: keep it as an external link only
+        if it["ext"] != "pdf":
+            continue
+        dest = out / f"{it['year']}{it['session']}" / it["name"]
+        it["file"] = str(dest.relative_to(out))
+        if args.no_download or (dest.exists() and dest.stat().st_size > 0):
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        r = session_get(s, it["url"], headers=UA)
+        if r.status_code == 200 and r.content[:4] == b"%PDF":
+            dest.write_bytes(r.content)
+            print(f"  ↓ {it['file']} ({len(r.content) // 1024} KB)", file=sys.stderr)
+        else:
+            print(f"  ! {it['url']}: HTTP {r.status_code}", file=sys.stderr)
+            it.pop("file")
+
+    (out / "manifest.json").write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    print(f"manifest: {out / 'manifest.json'}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
