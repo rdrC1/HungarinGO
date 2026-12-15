@@ -18,8 +18,13 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+import warnings
+
 import requests
 from bs4 import BeautifulSoup
+
+# certifi ships a few legacy roots with non-RFC serial numbers; harmless here
+warnings.filterwarnings("ignore", message="Parsed a serial number")
 
 START = "https://www.oktatas.hu/kozneveles/erettsegi/feladatsorok"
 UA = {"User-Agent": "Mozilla/5.0 (HungarinGO data pipeline)"}
@@ -137,7 +142,9 @@ def crawl(s: requests.Session, min_year: int) -> set[str]:
             href = urljoin(url, a["href"].strip())
             p = urlparse(href)
             name = p.path.rsplit("/", 1)[-1]
-            if p.netloc.endswith("educatio.hu") and FILE_RE.match(name):
+            # files live under www.oktatas.hu/bin/content/dload/… (older pages: dload-oktatas.educatio.hu)
+            is_file_host = p.netloc.endswith("educatio.hu") or (p.netloc == "www.oktatas.hu" and "/dload/" in p.path)
+            if is_file_host and FILE_RE.match(name):
                 files.add(href.split("#")[0])
             elif p.netloc == "www.oktatas.hu" and p.path.startswith("/kozneveles/erettsegi/feladatsorok"):
                 # only follow session pages from the years we want
