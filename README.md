@@ -11,10 +11,18 @@ Tárgyak: **magyar nyelv és irodalom, matematika, történelem, angol nyelv**, 
 - Minden feladat formázott szövegként jelenik meg, egy gombnyomással pedig **az eredeti PDF kivágott része** is.
 - A megoldásnál a **javítási-értékelési útmutató hozzá tartozó része**, plusz a teljes útmutató és a teljes
   feladatlap beépített PDF-nézegetőben (nagyítás, kiemelés, letöltés).
-- **Automatikus ellenőrzés:** ahol az útmutató megoldókulcsot ad (pl. angol feladatok), az app maga javít:
-  betűválasztós kérdéseknél gombokkal, szöveges válaszoknál engedékeny összevetéssel (kis/nagybetű, írásjel,
-  névelő, „(the)”-szerű opcionális részek, alternatívák „/” jellel). A tévesen elutasított válasz egy gombbal
-  elfogadható.
+- **Automatikus ellenőrzés, AI nélkül:** a megoldókulcsok a hivatalos útmutatókból készülnek előre (build
+  időben), az app determinisztikusan, offline javít:
+  - **angol:** az útmutató kulcsa, betűválasztós kérdéseknél gombokkal;
+  - **történelem:** a rövid válaszos feladatok (fogalmak, nevek, évszámok, sorrendek, párosítások,
+    „kettőt válasszon” halmazok, ékezet nélkül is), pontozással;
+  - **matematika középszint, I. rész:** a végeredmény: számok bármilyen sorrendben, tört / tizedes tört /
+    százalék / π-s alakban, ésszerű kerekítéssel; halmazok, intervallumok, képletek; A–D és igaz/hamis gombok,
+    „minden hibás válasz –1 pont” szabállyal.
+
+  A szöveges válaszok összevetése engedékeny (kis/nagybetű, írásjel, névelő, opcionális részek, alternatívák).
+  Ahol az útmutató saját megfogalmazást is elfogad (indoklás, magyarázat, ábra), ott a hivatalos megoldás
+  mellett a tanuló maga dönti el, jó volt-e. A tévesen elutasított válasz egy gombbal elfogadható.
 - **Angol hanganyag beépített lejátszóval:** élőben streamel a hivatalos szerverről (vagy a beépített másolatból),
   zárolt képernyőn és fülhallgatóval is vezérelhető, ±10 mp, sebesség, sávválasztás.
 - Csak értékelhető feladatok: a fogalmazások, esszék és szövegalkotási feladatok nincsenek benne.
@@ -28,10 +36,13 @@ Tárgyak: **magyar nyelv és irodalom, matematika, történelem, angol nyelv**, 
 pipeline/            Python adatfeldolgozás
   fetch.py           letölti a hivatalos PDF-eket az oktatas.hu archívumából (+ manifest)
   extract.py         feladatokra bontja őket: PDF-téglalapok, formázott szöveg, útmutató-párosítás
+  hu_keys.py         történelem: megoldókulcs az útmutató rövid válaszaiból
+  mat_keys.py        matematika: az I. rész végeredményei, a hivatalos útmutatóból kiírva
 app/                 Vite + React + TypeScript PWA
   public/data/       a pipeline kimenete (index.json, exams/*.json, pdf/)
   scripts/catalog.mjs  build előtt: tárgy-szintenkénti kis katalógus (témakör, pontszám, téma) a tervezőnek
   src/course.ts      a „tanár”: témakörök, leckék, sorrend, következő lecke
+  src/grading.ts     válaszellenőrzés: szöveg, halmaz, szám (kerekítés, tört, π, %), képlet
   src/components/    Lesson (leckelejátszó), Pdf (kivágás + teljes nézegető, pdf.js), AudioPlayer
   src/screens/       Onboarding, Tanulás (útvonal), Ismétlés, Profil, Eredeti feladatlapok
 .github/workflows/   build + GitHub Pages deploy

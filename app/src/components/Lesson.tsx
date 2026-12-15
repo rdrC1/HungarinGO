@@ -184,7 +184,7 @@ export default function Lesson({ items, title, onExit }: { items: LessonItem[]; 
               key={task.id}
               items={task.key!}
               locked={phase !== 'ask'}
-              onCheck={(score, ok, n) => grade(score, `${ok}/${n}`)}
+              onCheck={grade}
             />
           )}
 

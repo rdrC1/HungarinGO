@@ -41,8 +41,26 @@ export interface Task {
 }
 
 export interface KeyItem {
-  n: string // item number as printed
-  a: string[] // acceptable answers
+  /** item label as printed: "3" (English), "a" (history) or a short caption ("x", "A ∩ B") */
+  n: string
+  /** accepted answers (one answer field) */
+  a?: string[]
+  /** several answers in one field ("2., 5." or "vasút; gőzhajó"): each group lists the accepted forms */
+  g?: string[][]
+  /** numeric answers (any order): typed numbers are compared by value, rounding accepted */
+  v?: number[]
+  /** absolute tolerance for numeric answers ("≈ 236" for 235,6) */
+  e?: number
+  /** fixed choices shown as buttons ("A"–"D", "igaz" / "hamis"); with g several can be picked */
+  o?: string[]
+  /** how many groups / values are needed (default: all) */
+  k?: number
+  /** self-judged: explanations the marking guide accepts in other wording too */
+  f?: 1
+  /** points (default 1) */
+  p?: number
+  /** the official wording, shown after checking */
+  d?: string
 }
 
 export interface AudioTrack {

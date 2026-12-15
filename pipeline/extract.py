@@ -27,6 +27,9 @@ from pathlib import Path
 
 import pymupdf
 
+from hu_keys import history_key
+from mat_keys import mat_key
+
 # ---------------------------------------------------------------------------
 # PDF line model
 # ---------------------------------------------------------------------------
@@ -255,17 +258,28 @@ def find_parts(subject: str, lines: list[Line], left: float) -> list[tuple[int, 
     return out
 
 
-def longest_chain(cands: list[tuple[int, int]], gap: bool = False) -> list[tuple[int, int]]:
+def longest_chain(cands: list[tuple[int, int]], gap: bool = False,
+                  prefer: set[int] | None = None) -> list[tuple[int, int]]:
     """cands: [(line_index, number)] in document order. Longest run with number += 1
-    (gap: one number may be missing, e.g. a task number drawn as a picture)."""
+    (gap: one number may be missing, e.g. a task number drawn as a picture).
+    prefer: line indices (headings) that win a tie against e.g. numbered table rows."""
     best: list[list[tuple[int, int]]] = []
+    score = (lambda ch: sum(1 for i, _ in ch if i in prefer)) if prefer else (lambda ch: 0)
     for c in cands:
         chain = [c]
         for prev in best:
-            if (c[1] - prev[-1][1] == 1 or (gap and c[1] - prev[-1][1] == 2)) and len(prev) + 1 > len(chain):
+            if not (c[1] - prev[-1][1] == 1 or (gap and c[1] - prev[-1][1] == 2)):
+                continue
+            if len(prev) + 1 > len(chain) or (len(prev) + 1 == len(chain) and score(prev) > score(chain[:-1])):
                 chain = prev + [c]
         best.append(chain)
     return max(best, key=len) if best else []
+
+
+# The history marking guide opens with numbered general instructions ("1. A feladatválasztás",
+# "2. A feladatok értékelése, pontozása", …). They would otherwise be taken for solutions 1–4.
+GENERAL_HEAD = re.compile(
+    r"^\s*\d\.\s*A\s+(?:feladatválasztás|feladatok\s+értékelése|szöveges\s+feladatok\s+(?:terjedelme|pontszám))", re.I)
 
 
 def find_tasks(subject: str, lines: list[Line], left: float, lo: int, hi: int,
@@ -275,7 +289,7 @@ def find_tasks(subject: str, lines: list[Line], left: float, lo: int, hi: int,
     for i in range(lo, hi):
         l = lines[i]
         m = rx.match(l.text)
-        if not m:
+        if not m or GENERAL_HEAD.match(l.text):
             continue
         # tight: task numbers sit on the margin (indented "1." lists inside a task don't count)
         if l.x0 > left + (20 if tight else 45):
@@ -287,8 +301,10 @@ def find_tasks(subject: str, lines: list[Line], left: float, lo: int, hi: int,
         first_bold = bool(l.runs and l.runs[0][1] & BOLD and l.runs[0][0].strip())
         if first_bold or l.bold:
             bold.append((i, n))
-    chain = longest_chain(bold)
-    alt = longest_chain(cands)
+    # numbers flush with the margin beat numbered table rows (which sit a few points further in)
+    flush = {i for i, _ in cands if lines[i].x0 <= left + 3}
+    chain = longest_chain(bold, prefer=flush)
+    alt = longest_chain(cands, prefer=flush)
     if tight:
         # sectioned exams: the bold 1..n chain of instructions, unless it is missing its start
         if not (len(chain) >= 2 and chain[0][1] == 1) and len(alt) > len(chain):
@@ -1363,6 +1379,14 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         }
         if pi in src_ids:
             it["ctx"] = src_ids[pi]
+        if subject == "tort" and sol_blocks and not garbled(sol_blocks):
+            hkey = history_key(sol_blocks, blocks)
+            if hkey:
+                it["key"] = hkey
+        if subject == "mat" and level == "kozep":
+            mkey = mat_key(exam_id.rsplit("-", 1)[1], s.n)
+            if mkey:
+                it["key"] = mkey
         if subject == "angol":
             e = eng.get((s.part, s.n))
             if e and (e["key"] or e.get("transcript")):
