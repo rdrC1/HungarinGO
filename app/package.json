@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "data": "cd .. && python3 pipeline/fetch.py --out data/raw --years 10 && python3 pipeline/extract.py --raw data/raw --out app/public/data"
+    "data": "cd .. && ./pipeline/update_data.sh"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",

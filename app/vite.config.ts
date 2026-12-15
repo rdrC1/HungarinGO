@@ -37,15 +37,20 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}', 'data/index.json'],
-        globIgnores: ['data/pdf/**', 'data/exams/**'],
+        globIgnores: ['data/pdf/**', 'data/exams/**', 'data/audio/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.includes('/data/pdf/') || url.pathname.includes('/data/exams/'),
+            urlPattern: ({ url }) => /\/data\/(pdf|exams|audio)\//.test(url.pathname),
             // Same cache name the "offline download" button fills (screens/Profile.tsx)
             handler: 'CacheFirst',
-            options: { cacheName: 'hg-pdf', expiration: { maxEntries: 2000 } },
+            options: {
+              cacheName: 'hg-pdf',
+              expiration: { maxEntries: 3000 },
+              // let <audio> seek inside cached mp3s
+              rangeRequests: true,
+            },
           },
           {
             urlPattern: ({ url }) => url.pathname.endsWith('/data/index.json'),

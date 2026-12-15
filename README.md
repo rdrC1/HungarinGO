@@ -8,7 +8,13 @@ vizsgáiból. Tárgyak: **magyar nyelv és irodalom, matematika, történelem, a
 - 🔑 A megoldásnál a **javítási-értékelési útmutató hozzá tartozó része**, plusz a teljes útmutató és a teljes feladatlap
   beépített PDF-nézegetőben (nagyítás, kiemelés, letöltés)
 - 🔥 Napi sorozat, XP, napi cél, haladás, térközös ismétlés (SM-2), gyenge pontok, vegyes gyakorlás
-- ✈️ Offline működés: tantárgyanként letölthető minden PDF és adat
+- ✅ **Automatikus ellenőrzés:** ahol az útmutató megoldókulcsot ad (pl. angol feladatok), az app maga javít:
+  betűválasztós kérdéseknél gombokkal, szöveges válaszoknál engedékeny összevetéssel (kis/nagybetű, írásjel,
+  névelő, „(the)”-szerű opcionális részek, alternatívák „/” jellel), a tévesen elutasított válasz egy gombbal elfogadható
+- 🎧 **Angol hanganyag beépített lejátszóval:** élőben streamel a hivatalos szerverről (vagy a beépített másolatból),
+  feladatok között is megszakítás nélkül szól tovább, zárolt képernyőn és fülhallgatóval is vezérelhető,
+  ±10 mp, sebesség, sávválasztás
+- ✈️ Offline működés: tantárgyanként letölthető minden PDF, adat és beépített hanganyag
 - 🌗 Világos / sötét téma, nincs fiók: a haladás a készüléken marad (export/import JSON-ben)
 
 ## Felépítés
@@ -38,12 +44,26 @@ app/                 Vite + React + TypeScript PWA
    „Összesen: X pont” soraiból vagy a feladatlap pontdobozaiból jön.
 7. **Leckék:** kb. 4 rövid feladat vagy 1 hosszú (esszé, szövegalkotás) leckénként.
 
+## Adatok frissítése (önálló működés)
+
+Az oktatas.hu külföldi / felhős IP-ről nem érhető el, ezért az adatokat egy otthoni gépen kell egyszer letölteni.
+Utána **minden a repóban van** (PDF-ek, kivonatolt feladatok, megoldókulcsok), az app és a deploy nem függ az
+oktatas.hu-tól:
+
+```bash
+./pipeline/update_data.sh                 # letölt, feldolgoz, commitol (angol hang: élő stream)
+./pipeline/update_data.sh --bundle-audio  # + az mp3-ak is bekerülnek (teljesen offline, nagy méret)
+git push
+```
+
+Ha a hanganyag zip-ben érhető el, a pipeline mindenképp kicsomagolja sávokra (zip-et a böngésző nem tud
+streamelni). Új vizsgaidőszak után elég újra futtatni.
+
 ## Futtatás
 
 ```bash
 pip install -r pipeline/requirements.txt
-python3 pipeline/fetch.py --out data/raw --years 10      # hivatalos PDF-ek letöltése (vagy: cd app && npm run data)
-python3 pipeline/extract.py --raw data/raw --out app/public/data
+./pipeline/update_data.sh               # vagy: cd app && npm run data
 
 cd app
 npm install
@@ -51,7 +71,8 @@ npm run dev        # fejlesztés
 npm run build      # éles build: app/dist (statikus, bárhol hosztolható)
 ```
 
-GitHub Pages-re a `.github/workflows/deploy.yml` deployol (Settings → Pages → Source: GitHub Actions).
+GitHub Pages-re a `.github/workflows/deploy.yml` deployol (Settings → Pages → Source: GitHub Actions) a repóba
+commitolt adatokból; kézi futtatásnál a „refresh” opcióval újra letöltheti őket.
 Más alútvonal esetén: `BASE=/alutvonal/ npm run build`.
 
 ### Telepítés
@@ -65,6 +86,6 @@ Más alútvonal esetén: `BASE=/alutvonal/ npm run build`.
 - Nem hivatalos alkalmazás. A feladatsorok és útmutatók az **Oktatási Hivatal** által nyilvánosan közzétett
   dokumentumok ([oktatas.hu](https://www.oktatas.hu/kozneveles/erettsegi/feladatsorok)); az alkalmazás mindenhol
   hivatkozik az eredeti forrásra.
-- Az angol hallott szövegértés hanganyagai nagy méretűek, ezért ezekhez az eredeti letöltési linket adjuk.
+- GitHub fájlméret-korlátok: a PDF-ek beférnek, a hanganyagot alapból élőben streameljük (`--bundle-audio` nélkül).
 - Az értékelés önértékelés: a megoldás megtekintése után te adod meg, hány pontot értél volna el. Ez alapján
   ütemezi az ismétlést.

@@ -4,6 +4,8 @@ import { addXp, gradeTask, liveStreak, saveNote, getState, useStore } from '../s
 import type { Exam, Region, Task } from '../types'
 import { PdfCrops, PdfViewer } from './Pdf'
 import { Icon, RichText, Sheet } from './ui'
+import { KeyCheck } from './KeyCheck'
+import { playAudio, useNowPlaying } from './AudioPlayer'
 import './lesson.css'
 
 export interface LessonItem {
@@ -107,9 +109,10 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
   const docTitle = (k: string) => exam.docs.find((d) => d.key === k)?.title ?? k
   const ut = exam.docs.find((d) => d.key.startsWith('ut'))
   const flDoc = task.q[0]?.d ?? 'fl'
+  const listening = !!exam.audio?.length && (task.aud !== undefined || /hallott/i.test(task.part ?? ''))
 
   return (
-    <div className="lesson" style={{ ['--accent' as string]: subj.color }}>
+    <div className={`lesson${phase === 'graded' ? ' graded' : ''}`} style={{ ['--accent' as string]: subj.color }}>
       <header className="lesson-top">
         <button className="iconbtn" onClick={onExit} aria-label="Kilépés">
           <Icon.close />
@@ -155,6 +158,8 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
             </>
           )}
 
+          {listening && <ListenButton exam={exam} track={task.aud ?? 0} label={`${subj.short} ${examTitle(exam)} – hallott szövegértés`} />}
+
           <div className="tools">
             {ctxTask && (
               <button className="btn ghost small" onClick={() => setCtxOpen(true)}>
@@ -171,7 +176,16 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
             ))}
           </div>
 
-          {!task.read && (
+          {task.key && task.key.length > 0 && (
+            <KeyCheck
+              key={task.id}
+              items={task.key}
+              locked={phase !== 'ask'}
+              onCheck={(score) => grade(score)}
+            />
+          )}
+
+          {!task.read && !task.key?.length && (
           <label className="answer">
             <span>Saját megoldás / jegyzet</span>
             <textarea
@@ -228,9 +242,14 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
               Elolvastam, mehetünk
             </button>
           )}
-          {phase === 'ask' && !task.read && (
+          {phase === 'ask' && !task.read && !task.key?.length && (
             <button className="btn block" onClick={() => setPhase('reveal')}>
               Megoldás megtekintése
+            </button>
+          )}
+          {phase === 'ask' && !!task.key?.length && (
+            <button className="btn ghost block" onClick={() => setPhase('reveal')}>
+              Inkább magam értékelem
             </button>
           )}
           {phase === 'reveal' && <Grader pts={task.pts} onGrade={grade} />}
@@ -377,6 +396,26 @@ function LessonDone({
           </button>
         </div>
       </footer>
+    </div>
+  )
+}
+
+function ListenButton({ exam, track, label }: { exam: Exam; track: number; label: string }) {
+  const now = useNowPlaying()
+  const tracks = exam.audio!
+  const active = now?.tracks === tracks
+  return (
+    <div className="listen card">
+      <span className="listen-ico">🎧</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <b>Hanganyag</b>
+        <small className="muted" style={{ display: 'block' }}>
+          {active ? `Most szól: ${tracks[now!.i].title}` : tracks[track]?.title ?? 'Hallott szövegértés'}
+        </small>
+      </div>
+      <button className="btn small" onClick={() => playAudio(tracks, track, label)}>
+        ▶ {active && now!.i === track ? 'Folytatás' : 'Lejátszás'}
+      </button>
     </div>
   )
 }

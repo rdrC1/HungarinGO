@@ -215,6 +215,7 @@ function OfflineRow({ subject }: { subject: SubjectId }) {
   const urls = [
     ...exams.map((e) => `${DATA}exams/${e.id}.json`),
     ...exams.flatMap((e) => e.docs.map((d) => pdfUrl(e, d.key)!)),
+    ...exams.flatMap((e) => (e.audio ?? []).filter((a) => a.file).map((a) => `${DATA}${a.file}`)),
   ]
   useEffect(() => {
     if (!('caches' in window) || !urls.length) return

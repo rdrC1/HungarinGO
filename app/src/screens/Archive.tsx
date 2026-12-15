@@ -5,6 +5,7 @@ import type { DocInfo, Exam, ExamMeta } from '../types'
 import type { LessonItem } from '../components/Lesson'
 import { PdfViewer } from '../components/Pdf'
 import { Icon, Sheet } from '../components/ui'
+import { playAudio } from '../components/AudioPlayer'
 import { useIndex } from './hooks'
 
 export function Archive({ onStart }: { onStart: (items: LessonItem[], title: string) => void }) {
@@ -120,6 +121,16 @@ function ExamSheet({
               {d.pages ? <small>{d.pages} oldal · PDF</small> : null}
             </span>
             <Icon.chevron />
+          </button>
+        ))}
+        {meta.audio?.map((a, k) => (
+          <button key={a.url + k} className="row" onClick={() => playAudio(meta.audio!, k, title)}>
+            <span style={{ fontSize: 20 }}>🎧</span>
+            <span className="grow">
+              <b>{a.title}</b>
+              <small>{a.file ? 'Hanganyag · offline is elérhető' : 'Hanganyag · élő lejátszás a hivatalos szerverről'}</small>
+            </span>
+            <span style={{ color: 'var(--accent)', fontWeight: 800 }}>▶</span>
           </button>
         ))}
         {meta.extra?.map((x) => (

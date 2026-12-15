@@ -18,8 +18,13 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+import warnings
+
 import requests
 from bs4 import BeautifulSoup
+
+# certifi ships a few legacy roots with non-RFC serial numbers; harmless here
+warnings.filterwarnings("ignore", message="Parsed a serial number")
 
 START = "https://www.oktatas.hu/kozneveles/erettsegi/feladatsorok"
 UA = {"User-Agent": "Mozilla/5.0 (HungarinGO data pipeline)"}
@@ -40,10 +45,77 @@ FILE_RE = re.compile(
 )
 
 
+def complete_chain(s: requests.Session, host: str) -> None:
+    """Some servers (www.oktatas.hu) don't send their intermediate certificate. Browsers then
+    download it from the "CA Issuers" URL inside the server certificate (AIA); do the same and
+    verify normally against the standard roots plus the fetched intermediates."""
+    import socket
+    import ssl
+    import tempfile
+
+    import certifi
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+
+    # read (not trust) the server's certificate, only to learn where its issuer lives
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((host, 443), timeout=30) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
+        cert = x509.load_der_x509_certificate(tls.getpeercert(binary_form=True))
+    leaf = cert
+    extra = []
+    for _ in range(3):  # follow at most a few intermediates up the chain
+        try:
+            aia = cert.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+        except x509.ExtensionNotFound:
+            break
+        urls = [d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS]
+        if not urls:
+            break
+        data = requests.get(urls[0], timeout=30, headers=UA).content  # plain http is fine: verified below against the roots
+        try:
+            cert = x509.load_der_x509_certificate(data)
+        except ValueError:
+            cert = x509.load_pem_x509_certificate(data)
+        if cert.issuer == cert.subject:  # reached a root: only roots from the trust store count
+            break
+        extra.append(cert.public_bytes(Encoding.PEM).decode())
+    if not extra:
+        raise RuntimeError(f"{host}: TLS verification failed and no intermediate certificate could be found")
+
+    # The fetched intermediates came over plain http from a URL the (still untrusted) server chose.
+    # Only use them if leaf + intermediates form a complete chain to a trusted root, for this host name.
+    # (Python 3.13 would otherwise accept any certificate in the bundle as a trust anchor.)
+    from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
+
+    roots = x509.load_pem_x509_certificates(Path(certifi.where()).read_bytes()) if Path(certifi.where()).stat().st_size else []
+    if not roots:
+        raise RuntimeError("no trusted root certificates available")
+    inters = [x509.load_pem_x509_certificate(p.encode()) for p in extra]
+    try:
+        PolicyBuilder().store(Store(roots)).build_server_verifier(x509.DNSName(host)).verify(leaf, inters)
+    except VerificationError as e:
+        raise RuntimeError(f"{host}: certificate chain does not lead to a trusted root ({e}); refusing") from None
+    bundle = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
+    bundle.write(Path(certifi.where()).read_text() + "\n" + "\n".join(extra))
+    bundle.close()
+    s.verify = bundle.name
+    print(f"  {host}: added {len(extra)} missing intermediate certificate(s)", file=sys.stderr)
+
+
 def session_get(s: requests.Session, url: str, **kw) -> requests.Response:
     for attempt in range(5):
         try:
-            r = s.get(url, timeout=60, **kw)
+            try:
+                # verify passed explicitly: otherwise REQUESTS_CA_BUNDLE silently overrides s.verify
+                r = s.get(url, timeout=60, verify=s.verify, **kw)
+            except requests.exceptions.SSLError:
+                if s.verify is not True:
+                    raise
+                complete_chain(s, urlparse(url).hostname)
+                r = s.get(url, timeout=60, verify=s.verify, **kw)
             if r.status_code < 500:
                 return r
         except requests.RequestException as e:  # pragma: no cover - network
@@ -70,7 +142,9 @@ def crawl(s: requests.Session, min_year: int) -> set[str]:
             href = urljoin(url, a["href"].strip())
             p = urlparse(href)
             name = p.path.rsplit("/", 1)[-1]
-            if p.netloc.endswith("educatio.hu") and FILE_RE.match(name):
+            # files live under www.oktatas.hu/bin/content/dload/… (older pages: dload-oktatas.educatio.hu)
+            is_file_host = p.netloc.endswith("educatio.hu") or (p.netloc == "www.oktatas.hu" and "/dload/" in p.path)
+            if is_file_host and FILE_RE.match(name):
                 files.add(href.split("#")[0])
             elif p.netloc == "www.oktatas.hu" and p.path.startswith("/kozneveles/erettsegi/feladatsorok"):
                 # only follow session pages from the years we want
@@ -108,6 +182,7 @@ def main() -> None:
     ap.add_argument("--out", default="data/raw")
     ap.add_argument("--years", type=int, default=10)
     ap.add_argument("--no-download", action="store_true")
+    ap.add_argument("--no-audio", action="store_true", help="skip English listening audio (mp3/zip)")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -121,16 +196,16 @@ def main() -> None:
     print(f"{len(items)} relevant files", file=sys.stderr)
 
     for it in items:
-        # audio is large: keep it as an external link only
-        if it["ext"] != "pdf":
-            continue
+        if it["ext"] != "pdf" and args.no_audio:
+            continue  # audio stays available as a live stream from the official URL
         dest = out / f"{it['year']}{it['session']}" / it["name"]
         it["file"] = str(dest.relative_to(out))
         if args.no_download or (dest.exists() and dest.stat().st_size > 0):
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         r = session_get(s, it["url"], headers=UA)
-        if r.status_code == 200 and r.content[:4] == b"%PDF":
+        magic = {"pdf": (b"%PDF",), "zip": (b"PK",), "mp3": (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")}[it["ext"]]
+        if r.status_code == 200 and r.content.startswith(magic):
             dest.write_bytes(r.content)
             print(f"  ↓ {it['file']} ({len(r.content) // 1024} KB)", file=sys.stderr)
         else:
