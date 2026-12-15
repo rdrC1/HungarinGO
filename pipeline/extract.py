@@ -1372,6 +1372,11 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
                     tl = e["transcript_lines"]
                     sb += lines_to_blocks(tl, tl[0].page and docs[e["transcript"][0]["d"]].pdf[0].rect.width - 71)
                 it["sol"] = {"blocks": sb, "r": e["rects"] + e.get("transcript", [])}
+                qtext = " ".join(l.text for l in s.lines)
+                if re.search(r"incorrect\s+word|wrong\s+word|cross\s+it\s+out", qtext, re.I) and all(
+                        len(i["a"]) == 1 and len(i["a"][0].split()) == 2 for i in e["key"]):
+                    # "find the incorrect word": the key lists wrong word, correct word; you write the correct one
+                    e["key"] = [{"n": i["n"], "a": [i["a"][0].split()[1]]} for i in e["key"]]
                 if e["key"]:
                     it["key"] = e["key"]
                     it["pts"] = len(e["key"])
@@ -1395,7 +1400,9 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
             lab = graded[0]["n"] if graded else cur[0]["n"]
             if len(graded) > 1:
                 lab = f"{graded[0]['n']} – {graded[-1]['n']}"
-            if cur[0].get("part"):
+            if graded and all(t.get("n") == "Szövegalkotás" for t in graded) and cur[0].get("part"):
+                lab = cur[0]["part"]
+            elif cur[0].get("part"):
                 lab = f"{cur[0]['part']}: {lab}"
             lessons.append({"label": lab, "ids": [t["id"] for t in cur]})
         cur, w = [], 0
