@@ -1388,6 +1388,25 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
             it["fig"] = True
         items.append({k: v for k, v in it.items() if v is not None})
 
+    # only what can be graded against the official key goes into the app: no essays, no writing
+    # tasks, nothing without a solution (the full papers stay available in the archive)
+    def gradeable(t: dict) -> bool:
+        if t.get("read"):
+            return True
+        if not t.get("sol"):
+            return False
+        if subject == "magyar" and t.get("n") == "Szövegalkotás":
+            return False
+        if subject == "angol" and re.search(r"íráskészség", t.get("part") or "", re.I):
+            return False
+        if subject == "tort" and (t.get("part") or "").startswith("II."):
+            return False  # history part II: essays
+        return True
+
+    items = [t for t in items if gradeable(t)]
+    used_ctx = {t.get("ctx") for t in items if not t.get("read")}
+    items = [t for t in items if not t.get("read") or t["id"] in used_ctx]
+
     # order: by part, sources first within their part
     items.sort(key=lambda t: (int(t["id"].split(":")[1].split("-")[0]), 0 if t.get("read") else 1))
 
