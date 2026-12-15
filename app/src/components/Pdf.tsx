@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { getPdf, renderRegion } from '../pdf'
+// pdf.js is large: load it only when a PDF is first shown
+const pdfMod = () => import('../pdf')
+const getPdf = (url: string) => pdfMod().then((m) => m.getPdf(url))
+const renderRegion = (...a: Parameters<typeof import('../pdf').renderRegion>) =>
+  pdfMod().then((m) => m.renderRegion(...a))
 import type { Region } from '../types'
 import { Icon, Sheet } from './ui'
 

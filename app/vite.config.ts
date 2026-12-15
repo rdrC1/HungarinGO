@@ -36,7 +36,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', 'data/index.json'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}', 'data/index.json'],
         globIgnores: ['data/pdf/**', 'data/exams/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
