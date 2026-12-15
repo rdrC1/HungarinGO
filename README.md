@@ -42,7 +42,7 @@ app/                 Vite + React + TypeScript PWA
 
 ```bash
 pip install -r pipeline/requirements.txt
-python3 pipeline/fetch.py --out data/raw --years 10      # ~ hivatalos PDF-ek letöltése
+python3 pipeline/fetch.py --out data/raw --years 10      # hivatalos PDF-ek letöltése (vagy: cd app && npm run data)
 python3 pipeline/extract.py --raw data/raw --out app/public/data
 
 cd app
