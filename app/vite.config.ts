@@ -36,7 +36,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest,woff2}', 'data/catalog/*.json'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest,woff2}', 'data/catalog/*.json', 'data/learn/*.json'],
         // pdf.js (1.7 MB) is cached on first use instead of at install
         globIgnores: ['data/pdf/**', 'data/exams/**', 'data/audio/**', 'assets/pdf*'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -59,7 +59,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => /\/data\/catalog\//.test(url.pathname),
+            urlPattern: ({ url }) => /\/data\/(catalog|learn)\//.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'hg-catalog' },
           },

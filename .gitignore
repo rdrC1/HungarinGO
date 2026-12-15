@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 data/debug/
 app/public/data/catalog/
+app/public/data/learn/

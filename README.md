@@ -7,6 +7,13 @@ Tárgyak: **magyar nyelv és irodalom, matematika, történelem, angol nyelv**, 
   szint, napi idő), ebből készül a saját tanulási útvonal. Nem feladatlapot kell választani: az app tárgyanként
   témakörökre (pl. „A 19. század”, „Nyelvhelyesség”, „Rövid feladatok”) bontja a feladatokat, és évfolyamokat
   keverve, mentésenként egyedi sorrendben adagolja őket.
+- **Tananyag fül: a teljes érettségi követelmény a nulláról**, a 2024-es vizsgakövetelmények témakörei szerint,
+  vázlatosan: rövid pontokba szedve, táblázatokkal, képletekkel, „Jegyezd meg!” és „Figyelj!” kiemelésekkel, és
+  minden téma végén önellenőrző kártyákkal. Matematika (32 téma), történelem (47), magyar nyelv és irodalom (59:
+  nyelvtan, stilisztika, irodalomelmélet, a kötelező szerzők és a portrék, világirodalom, dráma), angol (25:
+  vizsgastratégiák, nyelvtan, a 10 témakör szókincse). Az emelt szintű részek csak emelt szinten látszanak.
+  Minden témához tartozik egy „Gyakorold érettségi feladatokon” gomb, amely az adott témához kapcsolódó valódi
+  érettségi feladatokból indít leckét; a „Megtanultam” jelölés a haladásba számít.
 - **Haladás:** XP és szintek, napi cél, napi sorozat, térközös ismétlés (SM-2), gyenge pontok, vegyes gyakorlás.
 - Minden feladat formázott szövegként jelenik meg, egy gombnyomással pedig **az eredeti PDF kivágott része** is.
 - A megoldásnál a **javítási-értékelési útmutató hozzá tartozó része**, plusz a teljes útmutató és a teljes
@@ -41,10 +48,12 @@ pipeline/            Python adatfeldolgozás
 app/                 Vite + React + TypeScript PWA
   public/data/       a pipeline kimenete (index.json, exams/*.json, pdf/)
   scripts/catalog.mjs  build előtt: tárgy-szintenkénti kis katalógus (témakör, pontszám, téma) a tervezőnek
+  learn/<tárgy>/*.md  a tananyag vázlatos jegyzetformátumban (lásd lent)
+  scripts/learn.mjs    build előtt: a jegyzetekből public/data/learn/<tárgy>.json, és a témák összekötése a feladatokkal
   src/course.ts      a „tanár”: témakörök, leckék, sorrend, következő lecke
   src/grading.ts     válaszellenőrzés: szöveg, halmaz, szám (kerekítés, tört, π, %), képlet
   src/components/    Lesson (leckelejátszó), Pdf (kivágás + teljes nézegető, pdf.js), AudioPlayer
-  src/screens/       Onboarding, Tanulás (útvonal), Ismétlés, Profil, Eredeti feladatlapok
+  src/screens/       Onboarding, Tanulás (útvonal), Tananyag, Ismétlés, Profil, Eredeti feladatlapok
 .github/workflows/   build + GitHub Pages deploy
 ```
 
@@ -62,6 +71,25 @@ app/                 Vite + React + TypeScript PWA
    „Összesen: X pont” soraiból vagy a feladatlap pontdobozaiból jön.
 7. **Leckék:** az app futás közben, a katalógusból tervezi őket: témakörönként 1–4 feladat, a közös
    forrásszövegű feladatok együtt maradnak.
+
+### A tananyag formátuma (`app/learn/`)
+
+| Sor | Jelentés |
+|---|---|
+| `# Csoport` | témakörcsoport |
+| `## id \| Cím \| E` | téma (`E`: csak emelt szint) |
+| `= összefoglaló` | egysoros összefoglaló a listában |
+| `~ regex` | mely feladatokhoz kapcsolódik (kis/nagybetű nem számít; ismételhető) |
+| `~track nyh` | a témakör minden feladatához kapcsolódik |
+| `### Alcím \| E` | szakasz (`E`: csak emelt szint) |
+| `- ` / `1. ` | felsorolás (2 szóköz behúzással egymásba ágyazható) |
+| `\| a \| b \|` | táblázat (az első sor a fejléc; `\\|` a cellában lévő függőleges vonal) |
+| `> ` / `! ` | „Jegyezd meg!” / „Figyelj!” kiemelés |
+| `? kérdés :: válasz` | önellenőrző kártya |
+
+Soron belül: `*dőlt*`, `**félkövér**`, `` `képlet` `` (`^2`, `^{n+1}`, `_1`, `_{max}`). A `learn.mjs` hibával
+megáll hiányzó összefoglalónál, üres témánál, ismétlődő azonosítónál, rossz oszlopszámú táblázatnál és
+lezáratlan jelölésnél.
 
 ## Adatok frissítése (önálló működés)
 

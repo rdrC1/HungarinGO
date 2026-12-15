@@ -20,11 +20,23 @@ import external from '@phosphor-icons/core/assets/regular/arrow-square-out.svg?r
 import minus from '@phosphor-icons/core/assets/bold/minus-bold.svg?raw'
 import share from '@phosphor-icons/core/assets/regular/export.svg?raw'
 import plusSquare from '@phosphor-icons/core/assets/regular/plus-square.svg?raw'
+import book from '@phosphor-icons/core/assets/regular/book-open.svg?raw'
+import bookFill from '@phosphor-icons/core/assets/fill/book-open-fill.svg?raw'
+import bulb from '@phosphor-icons/core/assets/regular/lightbulb.svg?raw'
+import warn from '@phosphor-icons/core/assets/regular/warning.svg?raw'
+import checkCircle from '@phosphor-icons/core/assets/fill/check-circle-fill.svg?raw'
+import circle from '@phosphor-icons/core/assets/regular/circle.svg?raw'
 import menuDots from '@phosphor-icons/core/assets/bold/dots-three-vertical-bold.svg?raw'
 
 const inner = (svg: string) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
 
 const ICONS = {
+  book,
+  bookFill,
+  bulb,
+  warn,
+  checkCircle,
+  circle,
   share,
   plusSquare,
   menuDots,

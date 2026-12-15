@@ -12,17 +12,19 @@ const Lesson = lazy(() => import('./components/Lesson'))
 const Onboarding = lazy(() => import('./screens/Onboarding'))
 const Profile = lazy(() => import('./screens/Profile'))
 const Archive = lazy(() => import('./screens/Archive'))
+const Study = lazy(() => import('./screens/Study'))
 
-type Route = 'learn' | 'review' | 'profile' | 'archive'
+type Route = 'learn' | 'study' | 'review' | 'profile' | 'archive'
 const TABS: { id: Route; label: string; icon: IconName; active: IconName }[] = [
   { id: 'learn', label: 'Tanulás', icon: 'house', active: 'houseFill' },
+  { id: 'study', label: 'Tananyag', icon: 'book', active: 'bookFill' },
   { id: 'review', label: 'Ismétlés', icon: 'repeat', active: 'repeatFill' },
   { id: 'profile', label: 'Profil', icon: 'user', active: 'userFill' },
 ]
 
 function routeFromHash(): Route {
   const h = location.hash.replace(/^#\/?/, '').split('/')[0]
-  return (['learn', 'review', 'profile', 'archive'] as Route[]).includes(h as Route) ? (h as Route) : 'learn'
+  return (['learn', 'study', 'review', 'profile', 'archive'] as Route[]).includes(h as Route) ? (h as Route) : 'learn'
 }
 
 function useTheme() {
@@ -120,6 +122,7 @@ export default function App() {
           <main className="main">
             <Suspense fallback={<div className="spinner" />}>
               {route === 'learn' && <Home />}
+              {route === 'study' && <Study />}
               {route === 'review' && <Review />}
               {route === 'profile' && <Profile />}
               {route === 'archive' && <Archive />}

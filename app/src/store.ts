@@ -43,6 +43,8 @@ export interface State {
   theme: 'system' | 'light' | 'dark'
   tasks: Record<string, TaskProgress>
   notes: Record<string, string>
+  /** study topics marked as learned: "subject:topicId" -> time (ms) */
+  learned: Record<string, number>
 }
 
 const KEY = 'hungaringo:v2'
@@ -68,6 +70,7 @@ function fresh(): State {
     theme: 'system',
     tasks: {},
     notes: {},
+    learned: {},
   }
 }
 
@@ -238,4 +241,14 @@ export function importProgress(json: string) {
   if (parsed?.v === 2) setState({ ...fresh(), ...parsed })
   else if (parsed?.v === 1) setState(migrate(parsed))
   else throw new Error('Ismeretlen fájlformátum')
+}
+
+/** Mark a study topic as learned (or not). */
+export function setLearned(key: string, on: boolean) {
+  setState((s) => {
+    const learned = { ...s.learned }
+    if (on) learned[key] = Date.now()
+    else delete learned[key]
+    return { learned }
+  })
 }
