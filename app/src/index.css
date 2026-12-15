@@ -702,3 +702,23 @@ h3 {
   font-size: 13px;
   margin: 24px 4px 8px;
 }
+
+.pdf-crop.tappable {
+  cursor: zoom-in;
+  position: relative;
+}
+
+.pdf-crop.tappable::after {
+  content: '⤢';
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 16px;
+}

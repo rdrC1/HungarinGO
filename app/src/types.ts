@@ -30,6 +30,10 @@ export interface Task {
   fig?: boolean
   /** Rough length, used for grouping into lessons */
   w?: number
+  /** A reading/source card: no grading, just "read it" */
+  read?: boolean
+  /** id of the source text this task refers to */
+  ctx?: string
 }
 
 export interface DocInfo {

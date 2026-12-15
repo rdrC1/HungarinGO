@@ -3,7 +3,7 @@ import { LEVELS, SUBJECTS, examTitle, pdfUrl } from '../data'
 import { addXp, gradeTask, liveStreak, saveNote, getState, useStore } from '../store'
 import type { Exam, Region, Task } from '../types'
 import { PdfCrops, PdfViewer } from './Pdf'
-import { Icon, RichText } from './ui'
+import { Icon, RichText, Sheet } from './ui'
 import './lesson.css'
 
 export interface LessonItem {
@@ -36,7 +36,9 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
   const [viewer, setViewer] = useState<null | { doc: string; page: number; hl: Region[] }>(null)
   const [showOrig, setShowOrig] = useState(false)
   const [showText, setShowText] = useState(false)
+  const [ctxOpen, setCtxOpen] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const solRef = useRef<HTMLElement>(null)
   const startStreak = useMemo(() => liveStreak(getState()), [])
 
   const cur = items[i]
@@ -50,6 +52,10 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
     setShowText(false)
   }, [i, task])
 
+  useEffect(() => {
+    if (phase === 'reveal') setTimeout(() => solRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }, [phase])
+
   const grade = (score: number) => {
     if (!task) return
     gradeTask(task.id, score)
@@ -60,6 +66,12 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
     setMsg(score >= 0.99 ? pick(PRAISE) : score >= 0.5 ? pick(PARTIAL) : pick(MISS))
     setPhase('graded')
     haptic(score >= 0.5 ? 30 : [40, 60, 40])
+  }
+
+  const readDone = () => {
+    addXp(2)
+    setEarned((e) => e + 2)
+    next()
   }
 
   const next = () => {
@@ -90,6 +102,7 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
   if (!cur) return null
 
   const sol = task.sol
+  const ctxTask = task.ctx ? exam.items.find((t) => t.id === task.ctx) : undefined
   const progress = (i + (phase === 'graded' ? 1 : 0)) / items.length
   const docTitle = (k: string) => exam.docs.find((d) => d.key === k)?.title ?? k
   const ut = exam.docs.find((d) => d.key.startsWith('ut'))
@@ -122,7 +135,11 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
 
           {showOrig ? (
             <>
-              <PdfCrops regions={task.q} urlFor={urlFor} />
+              <PdfCrops
+                regions={task.q}
+                urlFor={urlFor}
+                onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: task.q })}
+              />
               {task.blocks.length > 0 && (
                 <button className="linkbtn" onClick={() => setShowOrig(false)}>
                   Szöveges nézet
@@ -139,6 +156,11 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
           )}
 
           <div className="tools">
+            {ctxTask && (
+              <button className="btn ghost small" onClick={() => setCtxOpen(true)}>
+                <Icon.book /> Forrásszöveg
+              </button>
+            )}
             <button className="btn ghost small" onClick={() => setViewer({ doc: flDoc, page: task.q[0]?.p ?? 0, hl: task.q })}>
               <Icon.doc /> Teljes feladatlap
             </button>
@@ -149,6 +171,7 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
             ))}
           </div>
 
+          {!task.read && (
           <label className="answer">
             <span>Saját megoldás / jegyzet</span>
             <textarea
@@ -159,9 +182,10 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
               onBlur={(e) => saveNote(task.id, e.target.value)}
             />
           </label>
+          )}
 
           {phase !== 'ask' && (
-            <section className="solution">
+            <section className="solution" ref={solRef}>
               <h3>
                 <Icon.key /> Megoldás
               </h3>
@@ -170,7 +194,7 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
                   {showText && sol.blocks.length ? (
                     <RichText blocks={sol.blocks} />
                   ) : (
-                    <PdfCrops regions={sol.r} urlFor={urlFor} />
+                    <PdfCrops regions={sol.r} urlFor={urlFor} onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: sol.r })} />
                   )}
                   {sol.blocks.length > 0 && (
                     <button className="linkbtn" onClick={() => setShowText((v) => !v)}>
@@ -199,7 +223,12 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
 
       <footer className={`lesson-foot ${phase === 'graded' ? (scores[scores.length - 1] >= 0.5 ? 'ok' : 'miss') : ''}`}>
         <div className="lesson-foot-inner">
-          {phase === 'ask' && (
+          {phase === 'ask' && task.read && (
+            <button className="btn block" onClick={readDone}>
+              Elolvastam, mehetünk
+            </button>
+          )}
+          {phase === 'ask' && !task.read && (
             <button className="btn block" onClick={() => setPhase('reveal')}>
               Megoldás megtekintése
             </button>
@@ -222,6 +251,15 @@ export function Lesson({ items, title, onExit }: { items: LessonItem[]; title: s
         </div>
       </footer>
 
+      {ctxOpen && ctxTask && (
+        <Sheet title="Forrásszöveg" onClose={() => setCtxOpen(false)}>
+          {ctxTask.fig || !ctxTask.blocks.length ? (
+            <PdfCrops regions={ctxTask.q} urlFor={urlFor} onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: ctxTask.q })} />
+          ) : (
+            <RichText blocks={ctxTask.blocks} className="task-text" />
+          )}
+        </Sheet>
+      )}
       {viewer && urlFor(viewer.doc) && (
         <PdfViewer
           url={urlFor(viewer.doc)!}

@@ -17,7 +17,7 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /** Renders one cropped rectangle of a PDF page. */
-export function PdfCrop({ url, region }: { url: string; region: Region }) {
+export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; onOpen?: () => void }) {
   const [wrap, w] = useWidth<HTMLDivElement>()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
@@ -37,19 +37,34 @@ export function PdfCrop({ url, region }: { url: string; region: Region }) {
     }
   }, [url, region.p, x0, y0, x1, y1, w, region.r])
   return (
-    <div className="pdf-crop" ref={wrap} style={{ aspectRatio: state === 'ok' ? undefined : `${x1 - x0} / ${y1 - y0}` }}>
+    <div
+      className={`pdf-crop${onOpen ? ' tappable' : ''}`}
+      ref={wrap}
+      onClick={onOpen}
+      role={onOpen ? 'button' : undefined}
+      title={onOpen ? 'Nagyítás' : undefined}
+      style={{ aspectRatio: state === 'ok' ? undefined : `${x1 - x0} / ${y1 - y0}` }}
+    >
       {state === 'error' && <div className="empty">Nem sikerült betölteni a PDF-et.</div>}
       <canvas ref={canvas} style={{ display: state === 'error' ? 'none' : 'block' }} />
     </div>
   )
 }
 
-export function PdfCrops({ regions, urlFor }: { regions: Region[]; urlFor: (doc: string) => string | null }) {
+export function PdfCrops({
+  regions,
+  urlFor,
+  onOpen,
+}: {
+  regions: Region[]
+  urlFor: (doc: string) => string | null
+  onOpen?: (r: Region) => void
+}) {
   return (
     <>
       {regions.map((r, i) => {
         const url = urlFor(r.d)
-        return url ? <PdfCrop key={i} url={url} region={r} /> : null
+        return url ? <PdfCrop key={i} url={url} region={r} onOpen={onOpen && (() => onOpen(r))} /> : null
       })}
     </>
   )
