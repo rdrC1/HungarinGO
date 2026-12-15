@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Region } from '../types'
+import { Icon } from '../icons'
+import { Sheet } from './ui'
+import './pdf.css'
+
 // pdf.js is large: load it only when a PDF is first shown
 const pdfMod = () => import('../pdf')
 const getPdf = (url: string) => pdfMod().then((m) => m.getPdf(url))
 const renderRegion = (...a: Parameters<typeof import('../pdf').renderRegion>) =>
   pdfMod().then((m) => m.renderRegion(...a))
-import type { Region } from '../types'
-import { Icon, Sheet } from './ui'
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -13,9 +16,25 @@ function useWidth<T extends HTMLElement>() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
+    let t = 0
+    let first = true
+    const ro = new ResizeObserver(([e]) => {
+      const next = Math.round(e.contentRect.width)
+      const apply = () => setW((old) => (!old || Math.abs(old - next) > 8 ? next : old))
+      // first size immediately; later ones debounced (rotation, window drag) and sub-pixel jitter ignored
+      if (first) {
+        first = false
+        apply()
+      } else {
+        clearTimeout(t)
+        t = window.setTimeout(apply, 150)
+      }
+    })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      clearTimeout(t)
+      ro.disconnect()
+    }
   }, [])
   return [ref, w] as const
 }
@@ -29,8 +48,7 @@ export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; 
   useEffect(() => {
     if (!w || !canvas.current) return
     let alive = true
-    setState('loading')
-    renderRegion(canvas.current, url, region.p, region.r, w)
+    renderRegion(canvas.current, url, region.p, region.r, w, () => alive)
       .then(() => alive && setState('ok'))
       .catch((e) => {
         console.error(e)
@@ -39,17 +57,18 @@ export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; 
     return () => {
       alive = false
     }
-  }, [url, region.p, x0, y0, x1, y1, w, region.r])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, region.p, x0, y0, x1, y1, w])
   return (
     <div
-      className={`pdf-crop${onOpen ? ' tappable' : ''}`}
+      className={`pdf-crop${onOpen ? ' tappable' : ''}${state === 'loading' ? ' loading' : ''}`}
       ref={wrap}
       onClick={onOpen}
       role={onOpen ? 'button' : undefined}
-      title={onOpen ? 'Nagyítás' : undefined}
+      aria-label={onOpen ? 'Megnyitás a teljes dokumentumban' : undefined}
       style={{ aspectRatio: state === 'ok' ? undefined : `${x1 - x0} / ${y1 - y0}` }}
     >
-      {state === 'error' && <div className="empty">Nem sikerült betölteni a PDF-et.</div>}
+      {state === 'error' && <div className="empty">A PDF nem tölthető be.</div>}
       <canvas ref={canvas} style={{ display: state === 'error' ? 'none' : 'block' }} />
     </div>
   )
@@ -103,7 +122,7 @@ function PdfPage({
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setVisible(true), { rootMargin: '600px 0px' })
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setVisible(true), { rootMargin: '800px 0px' })
     io.observe(el)
     return () => io.disconnect()
   }, [])
@@ -112,7 +131,11 @@ function PdfPage({
   }, [scrollTo])
   useEffect(() => {
     if (!visible || !canvas.current || !width) return
-    renderRegion(canvas.current, url, index, null, width).catch(console.error)
+    let alive = true
+    renderRegion(canvas.current, url, index, null, width, () => alive).catch(console.error)
+    return () => {
+      alive = false
+    }
   }, [visible, url, index, width])
   const k = width / size[0]
   return (
@@ -125,7 +148,7 @@ function PdfPage({
           style={{ left: x0 * k - 4, top: y0 * k - 4, width: (x1 - x0) * k + 8, height: (y1 - y0) * k + 8 }}
         />
       ))}
-      <span className="pageno">{index + 1}</span>
+      <span className="pageno num">{index + 1}</span>
     </div>
   )
 }
@@ -155,7 +178,7 @@ export function PdfViewer({
       .then((d) => setPages(d.numPages))
       .catch(() => setErr(true))
   }, [url])
-  const width = Math.round(Math.min(w, 900) * zoom)
+  const width = Math.round(Math.min(w, 860) * zoom)
   return (
     <Sheet
       title={title}
@@ -163,22 +186,32 @@ export function PdfViewer({
       full
       actions={
         <>
-          <button className="iconbtn" aria-label="Kicsinyítés" onClick={() => setZoom((z) => Math.max(0.6, z - 0.25))}>
-            <Icon.zoomOut />
+          <button
+            className="iconbtn"
+            aria-label="Kicsinyítés"
+            disabled={zoom <= 0.6}
+            onClick={() => setZoom((z) => Math.max(0.6, z - 0.25))}
+          >
+            <Icon name="zoomOut" size={22} />
           </button>
-          <button className="iconbtn" aria-label="Nagyítás" onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>
-            <Icon.zoomIn />
+          <button
+            className="iconbtn"
+            aria-label="Nagyítás"
+            disabled={zoom >= 3}
+            onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
+          >
+            <Icon name="zoomIn" size={22} />
           </button>
           <a className="iconbtn" href={url} download aria-label="Letöltés">
-            <Icon.download />
+            <Icon name="download" size={22} />
           </a>
         </>
       }
     >
-      <div ref={wrap} style={{ overflowX: zoom > 1 ? 'auto' : 'visible' }}>
+      <div ref={wrap} className="pdf-doc" style={{ overflowX: zoom > 1 ? 'auto' : 'visible' }}>
         {err && (
           <div className="empty">
-            Nem sikerült betölteni a PDF-et.
+            A PDF nem tölthető be.
             {officialUrl && (
               <p>
                 <a href={officialUrl} target="_blank" rel="noreferrer">
@@ -202,7 +235,7 @@ export function PdfViewer({
           ))}
       </div>
       {officialUrl && pages > 0 && (
-        <p className="muted" style={{ textAlign: 'center', fontSize: 13 }}>
+        <p className="pdf-source">
           Forrás: Oktatási Hivatal ·{' '}
           <a href={officialUrl} target="_blank" rel="noreferrer">
             eredeti PDF

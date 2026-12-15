@@ -4,11 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node scripts/catalog.mjs && vite",
+    "build": "node scripts/catalog.mjs && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "data": "cd .. && ./pipeline/update_data.sh"
+    "data": "cd .. && ./pipeline/update_data.sh",
+    "catalog": "node scripts/catalog.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
@@ -16,6 +17,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@phosphor-icons/core": "^2.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

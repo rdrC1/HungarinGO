@@ -72,8 +72,8 @@ export interface ExamMeta {
   audio?: AudioTrack[]
   tasks: number
   pts?: number
-  /** Tasks grouped into bite-sized lessons (task ids) */
-  lessons: { label: string; ids: string[] }[]
+  /** Tasks grouped by exam part (only in data/index.json) */
+  lessons?: { label: string; ids: string[] }[]
 }
 
 export interface Exam extends ExamMeta {

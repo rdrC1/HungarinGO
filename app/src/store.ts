@@ -16,48 +16,84 @@ export interface TaskProgress {
   ef: number
 }
 
+/** How the learner rated themselves during onboarding; changes the lesson order. */
+export type Skill = 'kezdo' | 'atlag' | 'eros'
+
 export interface State {
-  v: 1
+  v: 2
+  /** set when the onboarding questions were answered */
+  onboarded: boolean
+  created: number
+  /** per-learner seed: every save gets its own mix of exam years */
+  seed: number
+  name: string
+  /** year of the May exam the learner is preparing for; 0 = just practising */
+  examYear: number
+  /** chosen subjects and their level */
+  plan: Partial<Record<SubjectId, Level>>
+  skill: Skill
+  /** subject shown on the home screen */
+  current: SubjectId
   xp: number
   days: Record<string, number> // yyyy-mm-dd -> xp earned
   streak: number
   streakDay: string // last day the streak counted
   freezes: number
   goal: number
-  subject: SubjectId
-  level: Level
   theme: 'system' | 'light' | 'dark'
   tasks: Record<string, TaskProgress>
   notes: Record<string, string>
-  onboarded: boolean
 }
 
-const KEY = 'hungaringo:v1'
+const KEY = 'hungaringo:v2'
+const OLD_KEY = 'hungaringo:v1'
 
-const initial: State = {
-  v: 1,
-  xp: 0,
-  days: {},
-  streak: 0,
-  streakDay: '',
-  freezes: 1,
-  goal: 50,
-  subject: 'mat',
-  level: 'kozep',
-  theme: 'system',
-  tasks: {},
-  notes: {},
-  onboarded: false,
+function fresh(): State {
+  return {
+    v: 2,
+    onboarded: false,
+    created: Date.now(),
+    seed: Math.floor(Math.random() * 2 ** 31),
+    name: '',
+    examYear: 0,
+    plan: {},
+    skill: 'atlag',
+    current: 'magyar',
+    xp: 0,
+    days: {},
+    streak: 0,
+    streakDay: '',
+    freezes: 1,
+    goal: 50,
+    theme: 'system',
+    tasks: {},
+    notes: {},
+  }
 }
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial, ...JSON.parse(raw) }
+    if (raw) return { ...fresh(), ...JSON.parse(raw) }
+    // carry progress over from the first version (no plan yet: onboarding runs again)
+    const old = localStorage.getItem(OLD_KEY)
+    if (old) return migrate(JSON.parse(old))
   } catch {
     /* ignore */
   }
-  return initial
+  return fresh()
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function migrate(o: any): State {
+  const s = fresh()
+  for (const k of ['xp', 'days', 'streak', 'streakDay', 'freezes', 'goal', 'theme', 'tasks', 'notes'] as const)
+    if (o?.[k] !== undefined) (s as unknown as Record<string, unknown>)[k] = o[k]
+  if (o?.subject && o?.level) {
+    s.plan = { [o.subject]: o.level }
+    s.current = o.subject
+  }
+  return s
 }
 
 let state: State = load()
@@ -67,14 +103,18 @@ export function getState() {
   return state
 }
 
-export function setState(patch: Partial<State> | ((s: State) => Partial<State>)) {
-  const p = typeof patch === 'function' ? patch(state) : patch
-  state = { ...state, ...p }
+function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
     /* quota */
   }
+}
+
+export function setState(patch: Partial<State> | ((s: State) => Partial<State>)) {
+  const p = typeof patch === 'function' ? patch(state) : patch
+  state = { ...state, ...p }
+  persist()
   listeners.forEach((l) => l())
 }
 
@@ -109,6 +149,21 @@ export function liveStreak(s: State = state) {
   return 0
 }
 
+/* ---------------------------- levels ---------------------------- */
+
+/** Total XP needed to reach level L: 0, 50, 150, 300, 500, 750 … */
+export const xpForLevel = (L: number) => 25 * (L - 1) * L
+
+export function levelOf(xp: number) {
+  let L = 1
+  while (xpForLevel(L + 1) <= xp) L++
+  const from = xpForLevel(L)
+  const to = xpForLevel(L + 1)
+  return { level: L, into: xp - from, need: to - from, frac: (xp - from) / (to - from) }
+}
+
+/* ----------------------------- actions ---------------------------- */
+
 export function addXp(amount: number) {
   const today = dayKey()
   setState((s) => {
@@ -133,29 +188,34 @@ export function addXp(amount: number) {
   })
 }
 
-/** Record a self-graded answer (score 0..1) and update the SM-2 style schedule. */
+/** XP for one graded task: bigger tasks are worth more. */
+export function taskXp(score: number, pts?: number) {
+  const weight = Math.min(3, Math.max(1, (pts ?? 4) / 5))
+  return Math.round((5 + 10 * score) * weight)
+}
+
+/** Record a graded answer (score 0..1) and update the SM-2 style schedule. Returns the new interval in days. */
 export function gradeTask(id: string, score: number) {
   const now = Date.now()
-  setState((s) => {
-    const prev = s.tasks[id]
-    const q = Math.round(score * 5) // 0..5
-    let ef = prev?.ef ?? 2.5
-    let iv = prev?.iv ?? 0
-    ef = Math.max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
-    if (q < 3) iv = 1
-    else if (!iv) iv = q === 5 ? 4 : 2
-    else iv = Math.round(iv * ef)
-    const tp: TaskProgress = {
-      s: score,
-      b: Math.max(prev?.b ?? 0, score),
-      c: (prev?.c ?? 0) + 1,
-      t: now,
-      iv,
-      ef,
-      due: now + iv * 86400000,
-    }
-    return { tasks: { ...s.tasks, [id]: tp } }
-  })
+  const prev = state.tasks[id]
+  const q = Math.round(score * 5) // 0..5
+  let ef = prev?.ef ?? 2.5
+  let iv = prev?.iv ?? 0
+  ef = Math.max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
+  if (q < 3) iv = 1
+  else if (!iv) iv = q === 5 ? 4 : 2
+  else iv = Math.round(iv * ef)
+  const tp: TaskProgress = {
+    s: score,
+    b: Math.max(prev?.b ?? 0, score),
+    c: (prev?.c ?? 0) + 1,
+    t: now,
+    iv,
+    ef,
+    due: now + iv * 86400000,
+  }
+  setState((s) => ({ tasks: { ...s.tasks, [id]: tp } }))
+  return iv
 }
 
 export function saveNote(id: string, text: string) {
@@ -164,7 +224,8 @@ export function saveNote(id: string, text: string) {
 
 export function resetAll() {
   localStorage.removeItem(KEY)
-  state = { ...initial }
+  localStorage.removeItem(OLD_KEY)
+  state = fresh()
   listeners.forEach((l) => l())
 }
 
@@ -174,6 +235,7 @@ export function exportProgress() {
 
 export function importProgress(json: string) {
   const parsed = JSON.parse(json)
-  if (parsed?.v !== 1) throw new Error('Ismeretlen formátum')
-  setState({ ...initial, ...parsed })
+  if (parsed?.v === 2) setState({ ...fresh(), ...parsed })
+  else if (parsed?.v === 1) setState(migrate(parsed))
+  else throw new Error('Ismeretlen fájlformátum')
 }

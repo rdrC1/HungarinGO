@@ -1,0 +1,86 @@
+/* PDF crops */
+.pdf-crop {
+  position: relative;
+  margin: 0 0 10px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.pdf-crop canvas {
+  display: block;
+  width: 100%;
+}
+.pdf-crop.tappable {
+  cursor: zoom-in;
+}
+.pdf-crop.loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.04), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+[data-theme='dark'] .pdf-crop {
+  border-color: transparent;
+}
+[data-theme='dark'] .pdf-crop canvas {
+  filter: brightness(0.9);
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+
+/* full document viewer */
+.pdf-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.pdf-page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+  content-visibility: auto;
+}
+.pdf-page canvas {
+  display: block;
+}
+.pdf-highlight {
+  position: absolute;
+  border-radius: 6px;
+  background: rgb(255 196 0 / 0.16);
+  box-shadow: 0 0 0 2px rgb(214 150 0 / 0.75);
+  pointer-events: none;
+}
+.pageno {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.pdf-source {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+[data-theme='dark'] .pdf-page canvas {
+  filter: brightness(0.9);
+}

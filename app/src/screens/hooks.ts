@@ -1,12 +1,44 @@
-import { useEffect, useState } from 'react'
-import { loadIndex } from '../data'
-import type { DataIndex } from '../types'
+import { useEffect, useMemo, useState } from 'react'
+import { loadCatalog, type Catalog } from '../data'
+import { buildCourse, type Course } from '../course'
+import { useStore } from '../store'
+import type { Level, SubjectId } from '../types'
 
-export function useIndex() {
-  const [index, setIndex] = useState<DataIndex | null>(null)
-  const [error, setError] = useState<Error | null>(null)
+export function useCatalog(subject: SubjectId | undefined, level: Level | undefined) {
+  const [state, setState] = useState<{ key: string; cat: Catalog | null; error: Error | null }>({
+    key: '',
+    cat: null,
+    error: null,
+  })
+  const key = subject && level ? `${subject}-${level}` : ''
   useEffect(() => {
-    loadIndex().then(setIndex, setError)
-  }, [])
-  return { index, error }
+    if (!subject || !level) return
+    let alive = true
+    loadCatalog(subject, level).then(
+      (cat) => alive && setState({ key: `${subject}-${level}`, cat, error: null }),
+      (error) => alive && setState({ key: `${subject}-${level}`, cat: null, error }),
+    )
+    return () => {
+      alive = false
+    }
+  }, [subject, level])
+  return state.key === key ? state : { key, cat: null, error: null }
+}
+
+export function useCourse(subject: SubjectId | undefined, level: Level | undefined) {
+  const seed = useStore((s) => s.seed)
+  const skill = useStore((s) => s.skill)
+  const { cat, error } = useCatalog(subject, level)
+  const course = useMemo<Course | null>(
+    () => (cat && subject && level ? buildCourse(cat, subject, level, seed, skill) : null),
+    [cat, subject, level, seed, skill],
+  )
+  return { course, cat, error }
+}
+
+/** Subjects in the learner's plan, in the usual order. */
+export function usePlan() {
+  const plan = useStore((s) => s.plan)
+  const order: SubjectId[] = ['magyar', 'mat', 'tort', 'angol']
+  return order.filter((s) => plan[s]).map((s) => ({ subject: s, level: plan[s]! }))
 }

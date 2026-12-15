@@ -1,26 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
-import { LEVELS, SUBJECTS, examTitle, loadExam } from './data'
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
+import { loadItems, type LessonItem } from './course'
 import { useStore } from './store'
-import type { ExamMeta } from './types'
-import { Lesson, type LessonItem } from './components/Lesson'
-import { Icon, LogoMark } from './components/ui'
+import { Icon, type IconName } from './icons'
+import { LogoMark } from './components/ui'
 import { AudioPlayer } from './components/AudioPlayer'
-import { Learn } from './screens/Learn'
+import { Home } from './screens/Home'
 import { Review } from './screens/Review'
-import { Archive } from './screens/Archive'
-import { Profile } from './screens/Profile'
 
-type Tab = 'learn' | 'review' | 'archive' | 'profile'
-const TABS: { id: Tab; label: string; icon: () => React.JSX.Element }[] = [
-  { id: 'learn', label: 'Tanulás', icon: Icon.home },
-  { id: 'review', label: 'Gyakorlás', icon: Icon.review },
-  { id: 'archive', label: 'Archívum', icon: Icon.archive },
-  { id: 'profile', label: 'Profil', icon: Icon.profile },
+const Lesson = lazy(() => import('./components/Lesson'))
+const Onboarding = lazy(() => import('./screens/Onboarding'))
+const Profile = lazy(() => import('./screens/Profile'))
+const Archive = lazy(() => import('./screens/Archive'))
+
+type Route = 'learn' | 'review' | 'profile' | 'archive'
+const TABS: { id: Route; label: string; icon: IconName; active: IconName }[] = [
+  { id: 'learn', label: 'Tanulás', icon: 'house', active: 'houseFill' },
+  { id: 'review', label: 'Ismétlés', icon: 'repeat', active: 'repeatFill' },
+  { id: 'profile', label: 'Profil', icon: 'user', active: 'userFill' },
 ]
 
-function tabFromHash(): Tab {
+function routeFromHash(): Route {
   const h = location.hash.replace(/^#\/?/, '').split('/')[0]
-  return (TABS.find((t) => t.id === h)?.id ?? 'learn') as Tab
+  return (['learn', 'review', 'profile', 'archive'] as Route[]).includes(h as Route) ? (h as Route) : 'learn'
 }
 
 function useTheme() {
@@ -30,7 +31,7 @@ function useTheme() {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e1016' : '#f6f7fb')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121311' : '#f5f3ee')
     }
     apply()
     mq.addEventListener('change', apply)
@@ -38,18 +39,29 @@ function useTheme() {
   }, [theme])
 }
 
+/* -------- starting a lesson from anywhere -------- */
+type Start = (ids: string[], title: string) => Promise<void>
+const LessonCtx = createContext<Start>(async () => {})
+export const useStartLesson = () => useContext(LessonCtx)
+
 export default function App() {
   useTheme()
-  const [tab, setTab] = useState<Tab>(tabFromHash)
+  const onboarded = useStore((s) => s.onboarded)
+  const [route, setRoute] = useState<Route>(routeFromHash)
   const [lesson, setLesson] = useState<{ items: LessonItem[]; title: string } | null>(null)
   const [loading, setLoading] = useState(false)
   const due = useStore((s) => {
     const now = Date.now()
-    return Object.values(s.tasks).filter((p) => p.due <= now).length
+    let n = 0
+    for (const k in s.tasks) if (s.tasks[k].due <= now) n++
+    return n
   })
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash())
+    const onHash = () => {
+      setRoute(routeFromHash())
+      window.scrollTo(0, 0)
+    }
     // Android back button / browser back closes an open lesson instead of leaving the app.
     const onPop = (e: PopStateEvent) => {
       if (!e.state?.lesson) setLesson(null)
@@ -62,9 +74,18 @@ export default function App() {
     }
   }, [])
 
-  const openLesson = useCallback((items: LessonItem[], title: string) => {
-    history.pushState({ lesson: true }, '')
-    setLesson({ items, title })
+  const start = useCallback<Start>(async (ids, title) => {
+    setLoading(true)
+    try {
+      const items = await loadItems(ids)
+      if (!items.length) throw new Error('A feladatok nem tölthetők be.')
+      history.pushState({ lesson: true }, '')
+      setLesson({ items, title })
+    } catch (e) {
+      alert(`Nem sikerült betölteni: ${(e as Error).message}`)
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   const closeLesson = useCallback(() => {
@@ -72,56 +93,56 @@ export default function App() {
     else setLesson(null)
   }, [])
 
-  const startFromPath = useCallback(
-    async (meta: ExamMeta, k: number) => {
-      setLoading(true)
-      try {
-        const exam = await loadExam(meta.id)
-        const ids = new Set(meta.lessons[k].ids)
-        const items = exam.items.filter((t) => ids.has(t.id)).map((task) => ({ exam, task }))
-        openLesson(items, `${SUBJECTS[meta.subject].short} ${examTitle(meta)} ${LEVELS[meta.level].toLowerCase()}`)
-      } catch (e) {
-        alert(`Nem sikerült betölteni: ${(e as Error).message}`)
-      } finally {
-        setLoading(false)
-      }
-    },
-    [openLesson],
-  )
-
   return (
-    <div className="shell">
-      <nav className="tabbar" aria-label="Fő navigáció">
-        <div className="logo">
-          <LogoMark /> HungarinGO
+    <LessonCtx.Provider value={start}>
+      {!onboarded ? (
+        <Suspense fallback={<div className="spinner" />}>
+          <Onboarding />
+        </Suspense>
+      ) : (
+        <div className="shell">
+          <nav className="tabbar" aria-label="Fő navigáció">
+            <div className="logo">
+              <LogoMark size={30} /> HungarinGO
+            </div>
+            {TABS.map((t) => {
+              const on = route === t.id || (t.id === 'profile' && route === 'archive')
+              return (
+                <a key={t.id} className="tab" href={`#/${t.id}`} aria-current={on ? 'page' : undefined}>
+                  <Icon name={on ? t.active : t.icon} size={24} />
+                  <span>{t.label}</span>
+                  {t.id === 'review' && due > 0 && <span className="dot">{due > 99 ? '99+' : due}</span>}
+                </a>
+              )
+            })}
+          </nav>
+          <main className="main">
+            <Suspense fallback={<div className="spinner" />}>
+              {route === 'learn' && <Home />}
+              {route === 'review' && <Review />}
+              {route === 'profile' && <Profile />}
+              {route === 'archive' && <Archive />}
+            </Suspense>
+          </main>
         </div>
-        {TABS.map((t) => (
-          <a
-            key={t.id}
-            className="tab"
-            href={`#/${t.id}`}
-            aria-current={tab === t.id ? 'page' : undefined}
-            style={{ textDecoration: 'none', position: 'relative' }}
-          >
-            <t.icon />
-            <span>{t.label}</span>
-            {t.id === 'review' && due > 0 && <span className="badge">{due > 99 ? '99+' : due}</span>}
-          </a>
-        ))}
-      </nav>
-      <main className="main">
-        {tab === 'learn' && <Learn onStart={startFromPath} />}
-        {tab === 'review' && <Review onStart={openLesson} />}
-        {tab === 'archive' && <Archive onStart={openLesson} />}
-        {tab === 'profile' && <Profile />}
-      </main>
+      )}
       {loading && (
-        <div className="sheet-backdrop" style={{ alignItems: 'center' }}>
+        <div className="overlay">
           <div className="spinner" />
         </div>
       )}
-      {lesson && <Lesson items={lesson.items} title={lesson.title} onExit={closeLesson} />}
+      {lesson && (
+        <Suspense
+          fallback={
+            <div className="overlay">
+              <div className="spinner" />
+            </div>
+          }
+        >
+          <Lesson items={lesson.items} title={lesson.title} onExit={closeLesson} />
+        </Suspense>
+      )}
       <AudioPlayer />
-    </div>
+    </LessonCtx.Provider>
   )
 }

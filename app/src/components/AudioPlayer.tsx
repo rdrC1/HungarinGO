@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DATA } from '../data'
 import type { AudioTrack } from '../types'
+import { Icon } from '../icons'
 import './audio.css'
 
 /* ------------------------------------------------------------------ */
@@ -79,7 +80,9 @@ export function AudioPlayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src])
 
-  useEffect(() => setUsedFallback(false), [track])
+  useEffect(() => {
+    setUsedFallback(false)
+  }, [track])
 
   // lock-screen / headset controls (iOS, Android, desktop media keys)
   useEffect(() => {
@@ -138,20 +141,14 @@ export function AudioPlayer() {
         >
           {buffering && !paused ? (
             <span className="player-spin" />
-          ) : paused ? (
-            <svg viewBox="0 0 24 24" width="22" height="22">
-              <path fill="currentColor" d="M8 5v14l11-7z" />
-            </svg>
           ) : (
-            <svg viewBox="0 0 24 24" width="22" height="22">
-              <path fill="currentColor" d="M7 5h4v14H7zM13 5h4v14h-4z" />
-            </svg>
+            <Icon name={paused ? 'play' : 'pause'} size={22} />
           )}
         </button>
         <div className="player-main">
           <div className="player-title">
             <b>{track.title}</b>
-            <small>{err ? 'Nem sikerült lejátszani – ' : now.title}</small>
+            <small>{err ? 'Nem sikerült lejátszani · ' : now.title}</small>
             {err && (
               <a href={track.url} target="_blank" rel="noreferrer">
                 megnyitás
@@ -199,8 +196,8 @@ export function AudioPlayer() {
               ))}
             </select>
           )}
-          <button onClick={stopAudio} aria-label="Bezárás">
-            ✕
+          <button onClick={stopAudio} aria-label="Lejátszó bezárása" className="player-close">
+            <Icon name="x" size={18} />
           </button>
         </div>
       </div>

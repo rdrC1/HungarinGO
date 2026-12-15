@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { KeyItem } from '../types'
+import { Icon } from '../icons'
 
-/** Lenient comparison: case, accents of quotes, punctuation, articles and optional "(…)" parts don't matter. */
+/** Lenient comparison: case, quote styles, punctuation, articles and optional "(…)" parts don't matter. */
 export function normalize(s: string) {
   return s
     .toLowerCase()
@@ -22,7 +23,6 @@ function variants(answer: string): string[] {
     out.add(normalize(base.replace(/\(.*?\)/g, ' ')))
     out.add(normalize(base.replace(/[()]/g, ' ')))
   }
-  // drop leading articles
   for (const v of [...out]) out.add(v.replace(/^(a|an|the) /, ''))
   return [...out]
 }
@@ -32,9 +32,7 @@ export function isCorrect(given: string, item: KeyItem) {
   if (!g) return false
   const gs = [g, g.replace(/^(a|an|the) /, '')]
   const compact = (x: string) => x.replace(/[\s'-]/g, '')
-  return item.a.some((a) =>
-    variants(a).some((v) => gs.includes(v) || gs.some((x) => compact(x) === compact(v))),
-  )
+  return item.a.some((a) => variants(a).some((v) => gs.includes(v) || gs.some((x) => compact(x) === compact(v))))
 }
 
 /** All answers are single capital letters (multiple choice / matching) */
@@ -49,7 +47,7 @@ export function KeyCheck({
 }: {
   items: KeyItem[]
   locked: boolean
-  onCheck: (score: number) => void
+  onCheck: (score: number, ok: number, total: number) => void
 }) {
   const [vals, setVals] = useState<Record<string, string>>({})
   const [checked, setChecked] = useState(false)
@@ -61,20 +59,21 @@ export function KeyCheck({
   }, [items])
 
   const ok = (k: KeyItem) => accepted[k.n] || isCorrect(vals[k.n] ?? '', k)
-  const score = items.filter(ok).length / items.length
+  const nOk = items.filter(ok).length
+  const filled = items.filter((k) => (vals[k.n] ?? '').trim()).length
 
   return (
     <section className="keycheck">
-      <h3>Válaszaid</h3>
-      <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>
-        Az alkalmazás ismeri a hivatalos megoldókulcsot, ezeket a válaszokat automatikusan ellenőrzi.
-      </p>
+      <div className="kc-head">
+        <h3>Válaszok</h3>
+        <span className="faint num">{checked ? `${nOk} / ${items.length} helyes` : `${filled} / ${items.length}`}</span>
+      </div>
       <div className={letters ? 'kc-grid letters' : 'kc-grid'}>
         {items.map((k) => {
           const state = checked ? (ok(k) ? 'good' : 'bad') : ''
           return (
             <div key={k.n} className={`kc-item ${state}`}>
-              <span className="kc-n">{k.n}.</span>
+              <span className="kc-n num">{k.n}.</span>
               {letters ? (
                 <div className="kc-letters">
                   {letters.map((L) => (
@@ -82,6 +81,7 @@ export function KeyCheck({
                       key={L}
                       disabled={checked}
                       aria-pressed={vals[k.n] === L}
+                      aria-label={`${k.n}. ${L}`}
                       onClick={() => setVals((v) => ({ ...v, [k.n]: L }))}
                     >
                       {L}
@@ -90,43 +90,45 @@ export function KeyCheck({
                 </div>
               ) : (
                 <input
+                  className="kc-input"
                   value={vals[k.n] ?? ''}
                   disabled={checked}
                   autoCapitalize="off"
                   autoCorrect="off"
+                  autoComplete="off"
                   spellCheck={false}
+                  enterKeyHint="next"
+                  aria-label={`${k.n}. válasz`}
                   onChange={(e) => setVals((v) => ({ ...v, [k.n]: e.target.value }))}
-                  placeholder="válasz"
                 />
               )}
+              {checked && (
+                <span className="kc-mark">
+                  <Icon name={ok(k) ? 'check' : 'x'} size={16} />
+                </span>
+              )}
               {checked && !ok(k) && (
-                <span className="kc-sol">
-                  ✓ {k.a.join(' / ')}
+                <div className="kc-sol">
+                  <span>{k.a.join(' / ')}</span>
                   {!letters && vals[k.n] && !locked && (
                     <button className="kc-accept" onClick={() => setAccepted((a) => ({ ...a, [k.n]: true }))}>
                       Az enyém is jó
                     </button>
                   )}
-                </span>
+                </div>
               )}
             </div>
           )
         })}
       </div>
       {!checked ? (
-        <button
-          className="btn block"
-          style={{ marginTop: 12 }}
-          onClick={() => {
-            setChecked(true)
-          }}
-        >
+        <button className="btn block primary-action kc-btn" disabled={!filled} onClick={() => setChecked(true)}>
           Ellenőrzés
         </button>
       ) : (
         !locked && (
-          <button className="btn block" style={{ marginTop: 12 }} onClick={() => onCheck(score)}>
-            Eredmény: {items.filter(ok).length} / {items.length} – tovább
+          <button className="btn block primary-action kc-btn" onClick={() => onCheck(nOk / items.length, nOk, items.length)}>
+            Tovább · {nOk}/{items.length}
           </button>
         )
       )}

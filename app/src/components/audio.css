@@ -1,37 +1,32 @@
 .player {
   position: fixed;
-  z-index: 60; /* above lessons (50), below sheets (100) */
+  z-index: 55; /* above lessons (40), below sheets (60) */
   left: 8px;
   right: 8px;
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 8px);
-  max-width: 744px;
+  bottom: calc(var(--tabbar) + var(--safe-b) + 8px);
+  max-width: 720px;
   margin: 0 auto;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: saturate(1.6) blur(20px);
-  -webkit-backdrop-filter: saturate(1.6) blur(20px);
-  box-shadow: 0 8px 30px rgb(16 24 40 / 18%), 0 0 0 1px var(--line);
-  animation: up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-
-/* inside a lesson there is no tab bar: sit above the lesson footer */
+/* in a lesson: dock under the progress bar, and make room for it */
 body:has(.lesson) .player {
-  bottom: calc(var(--safe-bottom) + 96px);
+  top: calc(var(--safe-t) + 60px);
+  bottom: auto;
 }
-
-body:has(.lesson.graded) .player {
-  bottom: calc(var(--safe-bottom) + 152px);
+body:has(.player) .lesson-body {
+  padding-top: 96px;
 }
-
 @media (min-width: 900px) {
   .player {
     bottom: 16px;
-    left: 256px;
+    left: 248px;
   }
-
   body:has(.lesson) .player {
     left: 8px;
-    bottom: 110px;
   }
 }
 
@@ -41,135 +36,94 @@ body:has(.lesson.graded) .player {
   gap: 10px;
   padding: 8px 10px;
 }
-
 .player-play {
+  display: grid;
+  place-items: center;
   flex: none;
   width: 44px;
   height: 44px;
+  border: 0;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #12a594;
-  color: #fff;
+  background: var(--brand);
+  color: var(--on-brand);
 }
-
 .player-spin {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid rgb(255 255 255 / 40%);
-  border-top-color: #fff;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
   animation: spin 0.8s linear infinite;
 }
-
 .player-main {
   flex: 1;
   min-width: 0;
 }
-
 .player-title {
   display: flex;
   align-items: baseline;
   gap: 6px;
+  min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
-  font-size: 14px;
 }
-
 .player-title b {
+  font-size: 14.5px;
+  font-weight: 750;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: none;
+  max-width: 55%;
 }
-
 .player-title small {
-  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: 13px;
 }
-
-.player-title a {
-  font-size: 12px;
-}
-
 .player-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
 }
-
 .player-bar input {
   flex: 1;
   min-width: 0;
-  accent-color: #12a594;
   height: 20px;
+  accent-color: var(--brand);
 }
-
 .player-side {
   display: flex;
   align-items: center;
   gap: 2px;
 }
-
 .player-side button,
 .player-side select {
-  min-width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--muted);
-  background: none;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 6px;
   border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 13.5px;
 }
-
-.player-side select {
-  max-width: 70px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.player-side button:active {
+.player-side button:hover {
   background: var(--surface-2);
 }
-
-@media (max-width: 380px) {
+.player-side select {
+  max-width: 92px;
+  background: var(--surface-2);
+}
+.player-close {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 480px) {
   .player-side select {
     display: none;
-  }
-}
-
-.audio-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* leave room so the floating player never covers content */
-body:has(.player) .lesson-body {
-  padding-bottom: 110px;
-}
-
-body:has(.player) .main {
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 96px);
-}
-
-@media (min-width: 900px) {
-  body:has(.player) .main {
-    padding-bottom: 110px;
-  }
-}
-
-@media (max-width: 520px) {
-  .player-title small {
-    display: none;
-  }
-
-  .player-side button:first-child {
-    display: none; /* −10 lives on the lock screen / headset controls */
   }
 }

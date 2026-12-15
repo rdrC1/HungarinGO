@@ -1,23 +1,11 @@
 import { useState } from 'react'
-import { LEVELS, SUBJECTS, examIdOf, filterExams, loadExam } from '../data'
+import { F_READ, LEVEL_SHORT, SUBJECTS, examIdOf, loadCatalog } from '../data'
 import { useStore } from '../store'
-import type { LessonItem } from '../components/Lesson'
-import { StatChips } from './Learn'
-import { useIndex } from './hooks'
-
-async function buildItems(ids: string[]): Promise<LessonItem[]> {
-  const out: LessonItem[] = []
-  for (const id of ids) {
-    try {
-      const exam = await loadExam(examIdOf(id))
-      const task = exam.items.find((t) => t.id === id)
-      if (task) out.push({ exam, task })
-    } catch {
-      /* skip missing */
-    }
-  }
-  return out
-}
+import { Icon } from '../icons'
+import { Stats } from '../components/ui'
+import { useStartLesson } from '../App'
+import { usePlan } from './hooks'
+import type { Level, SubjectId } from '../types'
 
 function shuffle<T>(a: T[]) {
   const b = [...a]
@@ -28,85 +16,115 @@ function shuffle<T>(a: T[]) {
   return b
 }
 
-export function Review({ onStart }: { onStart: (items: LessonItem[], title: string) => void }) {
+/** Add the source text in front of tasks that need one. */
+async function withContext(ids: string[]) {
+  const out: string[] = []
+  for (const id of ids) {
+    const [subject, level] = examIdOf(id).split('-') as [SubjectId, Level]
+    try {
+      const row = (await loadCatalog(subject, level)).tasks.find((r) => r[0] === id)
+      if (row?.[6] && !out.includes(row[6])) out.push(row[6])
+    } catch {
+      /* ignore */
+    }
+    out.push(id)
+  }
+  return out
+}
+
+export function Review() {
   const tasks = useStore((s) => s.tasks)
-  const subject = useStore((s) => s.subject)
-  const level = useStore((s) => s.level)
-  const { index } = useIndex()
+  const plan = usePlan()
+  const start = useStartLesson()
   const [busy, setBusy] = useState<string | null>(null)
   const now = Date.now()
   const due = Object.entries(tasks)
     .filter(([, p]) => p.due <= now)
     .sort((a, b) => a[1].s - b[1].s)
   const weak = Object.entries(tasks).filter(([, p]) => p.b < 0.5)
-  const subj = SUBJECTS[subject]
+  const soon = Object.values(tasks).filter((p) => p.due > now && p.due - now < 86400000 * 2).length
 
   const run = async (key: string, ids: string[], title: string) => {
     setBusy(key)
-    const items = await buildItems(ids)
-    setBusy(null)
-    if (items.length) onStart(items, title)
+    try {
+      await start(await withContext(ids), title)
+    } finally {
+      setBusy(null)
+    }
   }
 
-  const randomIds = () => {
-    if (!index) return []
-    const pool = filterExams(index.exams, subject, level).flatMap((e) => e.lessons.flatMap((l) => l.ids))
+  const mixed = async (subject: SubjectId, level: Level) => {
+    const cat = await loadCatalog(subject, level)
+    const pool = cat.tasks.filter((r) => !(r[5] & F_READ) && !r[6]).map((r) => r[0])
     const fresh = pool.filter((id) => !tasks[id])
-    return shuffle(fresh.length >= 5 ? fresh : pool).slice(0, 5)
+    return shuffle(fresh.length >= 4 ? fresh : pool).slice(0, subject === 'mat' ? 3 : 2)
   }
-
-  const cards = [
-    {
-      key: 'due',
-      emoji: '🔁',
-      title: 'Esedékes ismétlés',
-      desc: due.length ? `${due.length} feladat vár ismétlésre` : 'Most nincs esedékes feladat',
-      disabled: !due.length,
-      go: () => run('due', due.slice(0, 8).map(([id]) => id), 'Ismétlés'),
-    },
-    {
-      key: 'weak',
-      emoji: '🎯',
-      title: 'Gyenge pontok',
-      desc: weak.length ? `${weak.length} feladat, ahol 50% alatt teljesítettél` : 'Még nincs ilyen feladat',
-      disabled: !weak.length,
-      go: () => run('weak', shuffle(weak.map(([id]) => id)).slice(0, 6), 'Gyenge pontok'),
-    },
-    {
-      key: 'mix',
-      emoji: '🎲',
-      title: `Vegyes gyakorlás – ${subj.short}`,
-      desc: `5 véletlen feladat különböző évekből (${LEVELS[level].toLowerCase()})`,
-      disabled: !index,
-      go: () => run('mix', randomIds(), 'Vegyes gyakorlás'),
-    },
-  ]
 
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <h1>Gyakorlás</h1>
-          <StatChips />
-        </div>
+    <div className="page">
+      <header className="head">
+        <h1>Ismétlés</h1>
+        <Stats />
       </header>
-      <div className="page">
-        <div className="list" style={{ marginTop: 8 }}>
-          {cards.map((c) => (
-            <button key={c.key} className="row" disabled={c.disabled || !!busy} onClick={c.go} style={{ opacity: c.disabled ? 0.5 : 1 }}>
-              <span style={{ fontSize: 30 }}>{c.emoji}</span>
-              <span className="grow">
-                <b>{c.title}</b>
-                <small>{c.desc}</small>
-              </span>
-              {busy === c.key ? <span className="spinner" style={{ margin: 0, width: 20, height: 20 }} /> : '›'}
-            </button>
-          ))}
-        </div>
-        <p className="muted" style={{ fontSize: 14, margin: '16px 4px' }}>
-          Az ismétlés térközös módszerrel ütemez: amit jól tudtál, ritkábban, amit nem, hamarabb kerül elő újra.
-        </p>
+
+      <div className="review-hero">
+        {due.length > 0 && <b className="num">{due.length}</b>}
+        <span className={due.length ? '' : 'review-none'}>
+          {due.length ? 'feladat esedékes ma' : 'Ma nincs esedékes ismétlés'}
+        </span>
+        {!due.length && soon > 0 && <small>A következő 2 napban {soon} feladat jön vissza.</small>}
+        <button
+          className="btn block"
+          disabled={!due.length || !!busy}
+          onClick={() => run('due', due.slice(0, 6).map(([id]) => id), 'Ismétlés')}
+        >
+          {busy === 'due' ? 'Betöltés…' : due.length > 6 ? 'Az első 6 indítása' : 'Ismétlés indítása'}
+        </button>
       </div>
-    </>
+
+      <h2 className="section">Gyakorlás</h2>
+      <div className="list">
+        <button
+          className="row"
+          disabled={!weak.length || !!busy}
+          onClick={() => run('weak', shuffle(weak.map(([id]) => id)).slice(0, 5), 'Gyenge pontok')}
+        >
+          <span className="grow">
+            <b>Gyenge pontok</b>
+            <small>{weak.length ? `${weak.length} feladat 50% alatti legjobb eredménnyel` : 'Még nincs ilyen feladat'}</small>
+          </span>
+          {busy === 'weak' ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
+        </button>
+        {plan.map((p) => (
+          <button
+            key={p.subject}
+            className="row"
+            disabled={!!busy}
+            onClick={async () => {
+              setBusy(p.subject)
+              try {
+                await start(await mixed(p.subject, p.level), `Vegyes · ${SUBJECTS[p.subject].short}`)
+              } finally {
+                setBusy(null)
+              }
+            }}
+            style={{ '--c': SUBJECTS[p.subject].color } as React.CSSProperties}
+          >
+            <span className="subject-mark" />
+            <span className="grow">
+              <b>
+                Vegyes · {SUBJECTS[p.subject].short} {LEVEL_SHORT[p.level]}
+              </b>
+              <small>Új feladatok, vegyesen</small>
+            </span>
+            {busy === p.subject ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
+          </button>
+        ))}
+      </div>
+
+      <p className="about">
+        Ütemezés: ami nem sikerült, másnap visszajön; ami jól ment, egyre ritkábban (2, 4, 10 nap…).
+      </p>
+    </div>
   )
 }

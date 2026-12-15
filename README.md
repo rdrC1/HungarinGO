@@ -1,33 +1,40 @@
-# HungarinGO 🇭🇺
+# HungarinGO
 
-**Érettségi gyakorló PWA:** gamifikált, falatnyi leckék **valódi érettségi feladatokból**, az elmúlt 10 év
-vizsgáiból. Tárgyak: **magyar nyelv és irodalom, matematika, történelem, angol nyelv**, közép- és emelt szinten.
+**Érettségi-felkészítő PWA:** rövid, napi leckék **valódi érettségi feladatokból**, az elmúlt 10 év vizsgáiból.
+Tárgyak: **magyar nyelv és irodalom, matematika, történelem, angol nyelv**, közép- és emelt szinten.
 
-- 📱 Telefonra tervezve, de iPadOS, Android, Windows, macOS és Linux alatt is telepíthető (PWA)
-- 🧩 Minden feladat formázott szövegként jelenik meg, **egy gombnyomással pedig az eredeti PDF kivágott része** is
-- 🔑 A megoldásnál a **javítási-értékelési útmutató hozzá tartozó része**, plusz a teljes útmutató és a teljes feladatlap
-  beépített PDF-nézegetőben (nagyítás, kiemelés, letöltés)
-- 🔥 Napi sorozat, XP, napi cél, haladás, térközös ismétlés (SM-2), gyenge pontok, vegyes gyakorlás
-- ✅ **Automatikus ellenőrzés:** ahol az útmutató megoldókulcsot ad (pl. angol feladatok), az app maga javít:
+- **Személyre szabott terv:** az első megnyitáskor néhány kérdés (név, vizsgaév, tárgyak és szintek, jelenlegi
+  szint, napi idő), ebből készül a saját tanulási útvonal. Nem feladatlapot kell választani: az app tárgyanként
+  témakörökre (pl. „A 19. század”, „Nyelvhelyesség”, „Rövid feladatok”) bontja a feladatokat, és évfolyamokat
+  keverve, mentésenként egyedi sorrendben adagolja őket.
+- **Haladás:** XP és szintek, napi cél, napi sorozat, térközös ismétlés (SM-2), gyenge pontok, vegyes gyakorlás.
+- Minden feladat formázott szövegként jelenik meg, egy gombnyomással pedig **az eredeti PDF kivágott része** is.
+- A megoldásnál a **javítási-értékelési útmutató hozzá tartozó része**, plusz a teljes útmutató és a teljes
+  feladatlap beépített PDF-nézegetőben (nagyítás, kiemelés, letöltés).
+- **Automatikus ellenőrzés:** ahol az útmutató megoldókulcsot ad (pl. angol feladatok), az app maga javít:
   betűválasztós kérdéseknél gombokkal, szöveges válaszoknál engedékeny összevetéssel (kis/nagybetű, írásjel,
-  névelő, „(the)”-szerű opcionális részek, alternatívák „/” jellel), a tévesen elutasított válasz egy gombbal elfogadható
-- 🎧 **Angol hanganyag beépített lejátszóval:** élőben streamel a hivatalos szerverről (vagy a beépített másolatból),
-  feladatok között is megszakítás nélkül szól tovább, zárolt képernyőn és fülhallgatóval is vezérelhető,
-  ±10 mp, sebesség, sávválasztás
-- ✈️ Offline működés: tantárgyanként letölthető minden PDF, adat és beépített hanganyag
-- 🌗 Világos / sötét téma, nincs fiók: a haladás a készüléken marad (export/import JSON-ben)
+  névelő, „(the)”-szerű opcionális részek, alternatívák „/” jellel). A tévesen elutasított válasz egy gombbal
+  elfogadható.
+- **Angol hanganyag beépített lejátszóval:** élőben streamel a hivatalos szerverről (vagy a beépített másolatból),
+  zárolt képernyőn és fülhallgatóval is vezérelhető, ±10 mp, sebesség, sávválasztás.
+- Csak értékelhető feladatok: a fogalmazások, esszék és szövegalkotási feladatok nincsenek benne.
+- Offline működés: tantárgyanként letölthető minden PDF, adat és beépített hanganyag.
+- Világos / sötét téma. Nincs fiók: a haladás a készüléken marad (export/import JSON-ben).
+- Az eredeti feladatlapok és útmutatók a Profil → Eredeti feladatlapok alatt böngészhetők.
 
 ## Felépítés
 
 ```
 pipeline/            Python adatfeldolgozás
   fetch.py           letölti a hivatalos PDF-eket az oktatas.hu archívumából (+ manifest)
-  extract.py         feladatokra bontja őket: PDF-téglalapok, formázott szöveg, útmutató-párosítás, leckék
+  extract.py         feladatokra bontja őket: PDF-téglalapok, formázott szöveg, útmutató-párosítás
 app/                 Vite + React + TypeScript PWA
   public/data/       a pipeline kimenete (index.json, exams/*.json, pdf/)
-  src/components/    Lesson (leckelejátszó), Pdf (kivágás + teljes nézegető, pdf.js)
-  src/screens/       Tanulás (ösvény), Gyakorlás, Archívum, Profil
-.github/workflows/   build + GitHub Pages deploy (havonta újrafuttatja a pipeline-t)
+  scripts/catalog.mjs  build előtt: tárgy-szintenkénti kis katalógus (témakör, pontszám, téma) a tervezőnek
+  src/course.ts      a „tanár”: témakörök, leckék, sorrend, következő lecke
+  src/components/    Lesson (leckelejátszó), Pdf (kivágás + teljes nézegető, pdf.js), AudioPlayer
+  src/screens/       Onboarding, Tanulás (útvonal), Ismétlés, Profil, Eredeti feladatlapok
+.github/workflows/   build + GitHub Pages deploy
 ```
 
 ### Hogyan lesz a PDF-ből feladat?
@@ -42,7 +49,8 @@ app/                 Vite + React + TypeScript PWA
    Ha a szöveg hibás (pl. képletszerkesztős matek) vagy ábra van a feladatban, alapból a kivágás látszik.
 6. **Megoldás:** ugyanez az útmutatón, majd párosítás (rész, sorszám) alapján. A pontszám az útmutató
    „Összesen: X pont” soraiból vagy a feladatlap pontdobozaiból jön.
-7. **Leckék:** kb. 4 rövid feladat vagy 1 hosszú (esszé, szövegalkotás) leckénként.
+7. **Leckék:** az app futás közben, a katalógusból tervezi őket: témakörönként 1–4 feladat, a közös
+   forrásszövegű feladatok együtt maradnak.
 
 ## Adatok frissítése (önálló működés)
 

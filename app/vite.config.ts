@@ -15,10 +15,10 @@ export default defineConfig({
       manifest: {
         name: 'HungarinGO – Érettségi gyakorló',
         short_name: 'HungarinGO',
-        description: 'Gyakorolj valódi érettségi feladatokkal: magyar, matek, történelem, angol – közép- és emelt szint.',
+        description: 'Érettségi felkészítő a 2017–2026 közötti hivatalos feladatsorokból: magyar, matek, történelem, angol.',
         lang: 'hu',
-        theme_color: '#3e63dd',
-        background_color: '#f6f7fb',
+        theme_color: '#1a7a49',
+        background_color: '#f5f3ee',
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'any',
@@ -31,16 +31,22 @@ export default defineConfig({
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'Gyakorlás', url: `${base}#/review` },
-          { name: 'Archívum', url: `${base}#/archive` },
+          { name: 'Ismétlés', url: `${base}#/review` },
+          { name: 'Feladatsorok', url: `${base}#/archive` },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest}', 'data/index.json'],
-        globIgnores: ['data/pdf/**', 'data/exams/**', 'data/audio/**'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest,woff2}', 'data/catalog/*.json'],
+        // pdf.js (1.7 MB) is cached on first use instead of at install
+        globIgnores: ['data/pdf/**', 'data/exams/**', 'data/audio/**', 'assets/pdf*'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/assets\/pdf[.-]/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'hg-pdfjs', expiration: { maxEntries: 6 } },
+          },
           {
             urlPattern: ({ url }) => /\/data\/(pdf|exams|audio)\//.test(url.pathname),
             // Same cache name the "offline download" button fills (screens/Profile.tsx)
@@ -53,9 +59,9 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => url.pathname.endsWith('/data/index.json'),
+            urlPattern: ({ url }) => /\/data\/catalog\//.test(url.pathname),
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'hg-index' },
+            options: { cacheName: 'hg-catalog' },
           },
         ],
       },
