@@ -18,10 +18,16 @@ import zoomOut from '@phosphor-icons/core/assets/regular/magnifying-glass-minus.
 import download from '@phosphor-icons/core/assets/regular/download-simple.svg?raw'
 import external from '@phosphor-icons/core/assets/regular/arrow-square-out.svg?raw'
 import minus from '@phosphor-icons/core/assets/bold/minus-bold.svg?raw'
+import share from '@phosphor-icons/core/assets/regular/export.svg?raw'
+import plusSquare from '@phosphor-icons/core/assets/regular/plus-square.svg?raw'
+import menuDots from '@phosphor-icons/core/assets/bold/dots-three-vertical-bold.svg?raw'
 
 const inner = (svg: string) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
 
 const ICONS = {
+  share,
+  plusSquare,
+  menuDots,
   house,
   houseFill,
   repeat,

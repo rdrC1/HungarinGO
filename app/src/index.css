@@ -752,3 +752,49 @@ textarea.input {
   font-size: 18px;
   font-weight: 750;
 }
+
+/* install sheet */
+.install {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+.install p {
+  margin: 0;
+  line-height: 1.5;
+}
+.install-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, var(--bg));
+  border: 1.5px solid var(--line);
+  line-height: 1.4;
+}
+.install-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 750;
+}
+.install-note {
+  font-size: 14px;
+}
+.install .btn {
+  gap: 8px;
+}

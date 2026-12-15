@@ -16,6 +16,7 @@ import type { Level, SubjectId } from '../types'
 import { Icon } from '../icons'
 import { Bar } from '../components/ui'
 import { useInstall } from '../install'
+import { InstallSheet } from '../components/Install'
 import { useCatalog, usePlan } from './hooks'
 import './profile.css'
 
@@ -26,6 +27,7 @@ export default function Profile() {
   const s = useStore((x) => x)
   const plan = usePlan()
   const install = useInstall()
+  const [installOpen, setInstallOpen] = useState(false)
   const streak = liveStreak(s)
   const lvl = levelOf(s.xp)
   const done = Object.values(s.tasks)
@@ -220,22 +222,14 @@ export default function Profile() {
 
       <h2 className="section">Offline használat</h2>
       <div className="list">
-        {install.canPrompt && (
-          <button className="row" onClick={install.prompt}>
+        {!install.standalone && (
+          <button className="row" onClick={() => setInstallOpen(true)}>
             <span className="grow">
               <b>Telepítés alkalmazásként</b>
               <small>Saját ikon, teljes képernyő, internet nélkül is indul</small>
             </span>
             <Icon name="download" size={20} className="faint" />
           </button>
-        )}
-        {install.ios && !install.standalone && (
-          <div className="row">
-            <span className="grow">
-              <b>Telepítés iPhone-ra, iPadre</b>
-              <small>Safariban: Megosztás, majd „Főképernyőhöz adás”</small>
-            </span>
-          </div>
         )}
         {plan.map((p) => (
           <OfflineRow key={p.subject} subject={p.subject} level={p.level} />
@@ -298,6 +292,7 @@ export default function Profile() {
         </a>
         ). A szöveges változat automatikusan készült a PDF-ekből; eltérés esetén az eredeti részlet a mérvadó.
       </p>
+      {installOpen && <InstallSheet onClose={() => setInstallOpen(false)} />}
     </div>
   )
 }

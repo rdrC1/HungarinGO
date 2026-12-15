@@ -4,6 +4,7 @@ import { useStore } from './store'
 import { Icon, type IconName } from './icons'
 import { LogoMark } from './components/ui'
 import { AudioPlayer } from './components/AudioPlayer'
+import { InstallPrompt } from './components/Install'
 import { Home } from './screens/Home'
 import { Review } from './screens/Review'
 
@@ -143,6 +144,7 @@ export default function App() {
         </Suspense>
       )}
       <AudioPlayer />
+      {onboarded && <InstallPrompt paused={!!lesson || loading} />}
     </LessonCtx.Provider>
   )
 }
