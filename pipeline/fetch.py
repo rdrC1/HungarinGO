@@ -108,6 +108,7 @@ def main() -> None:
     ap.add_argument("--out", default="data/raw")
     ap.add_argument("--years", type=int, default=10)
     ap.add_argument("--no-download", action="store_true")
+    ap.add_argument("--no-audio", action="store_true", help="skip English listening audio (mp3/zip)")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -121,16 +122,16 @@ def main() -> None:
     print(f"{len(items)} relevant files", file=sys.stderr)
 
     for it in items:
-        # audio is large: keep it as an external link only
-        if it["ext"] != "pdf":
-            continue
+        if it["ext"] != "pdf" and args.no_audio:
+            continue  # audio stays available as a live stream from the official URL
         dest = out / f"{it['year']}{it['session']}" / it["name"]
         it["file"] = str(dest.relative_to(out))
         if args.no_download or (dest.exists() and dest.stat().st_size > 0):
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         r = session_get(s, it["url"], headers=UA)
-        if r.status_code == 200 and r.content[:4] == b"%PDF":
+        magic = {"pdf": (b"%PDF",), "zip": (b"PK",), "mp3": (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")}[it["ext"]]
+        if r.status_code == 200 and r.content.startswith(magic):
             dest.write_bytes(r.content)
             print(f"  ↓ {it['file']} ({len(r.content) // 1024} KB)", file=sys.stderr)
         else:

@@ -34,6 +34,23 @@ export interface Task {
   read?: boolean
   /** id of the source text this task refers to */
   ctx?: string
+  /** Answer key parsed from the útmutató: enables automatic checking */
+  key?: KeyItem[]
+  /** index into the exam's audio list (listening tasks) */
+  aud?: number
+}
+
+export interface KeyItem {
+  n: string // item number as printed
+  a: string[] // acceptable answers
+}
+
+export interface AudioTrack {
+  title: string
+  /** official URL (streamed live) */
+  url: string
+  /** bundled copy, relative to data/ (preferred when present) */
+  file?: string
 }
 
 export interface DocInfo {
@@ -52,6 +69,7 @@ export interface ExamMeta {
   session: 'maj' | 'okt' | 'feb'
   docs: DocInfo[]
   extra?: { title: string; url: string }[]
+  audio?: AudioTrack[]
   tasks: number
   pts?: number
   /** Tasks grouped into bite-sized lessons (task ids) */

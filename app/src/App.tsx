@@ -4,6 +4,7 @@ import { useStore } from './store'
 import type { ExamMeta } from './types'
 import { Lesson, type LessonItem } from './components/Lesson'
 import { Icon, LogoMark } from './components/ui'
+import { AudioPlayer } from './components/AudioPlayer'
 import { Learn } from './screens/Learn'
 import { Review } from './screens/Review'
 import { Archive } from './screens/Archive'
@@ -120,6 +121,7 @@ export default function App() {
         </div>
       )}
       {lesson && <Lesson items={lesson.items} title={lesson.title} onExit={closeLesson} />}
+      <AudioPlayer />
     </div>
   )
 }

@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    # monthly refresh: picks up newly published exam sessions
-    - cron: '17 4 3 * *'
+    inputs:
+      refresh:
+        description: 'Re-download papers from oktatas.hu (needs the site to accept GitHub runners)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,22 +25,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The app is self-contained: papers, answer keys and extracted tasks are committed in
+      # app/public/data. Only a manual "refresh" run (or a repo without data) contacts oktatas.hu.
+      - name: Check for committed data
+        id: data
+        run: |
+          if [ -f app/public/data/index.json ] && [ "${{ inputs.refresh }}" != "true" ]; then
+            echo "fetch=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fetch=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.data.outputs.fetch == 'true'
         with:
           python-version: '3.12'
-      - run: pip install -r pipeline/requirements.txt
-
-      - name: Cache downloaded PDFs
-        uses: actions/cache@v4
-        with:
-          path: data/raw
-          key: erettsegi-raw-${{ github.run_id }}
-          restore-keys: erettsegi-raw-
-
-      - name: Download official papers (oktatas.hu)
-        run: python pipeline/fetch.py --out data/raw --years 10
-      - name: Extract tasks
-        run: python pipeline/extract.py --raw data/raw --out app/public/data
+      - if: steps.data.outputs.fetch == 'true'
+        run: |
+          pip install -r pipeline/requirements.txt
+          python pipeline/fetch.py --out data/raw --years 10
+          python pipeline/extract.py --raw data/raw --out app/public/data
 
       - uses: actions/setup-node@v4
         with:

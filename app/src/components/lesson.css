@@ -420,3 +420,111 @@
     display: none;
   }
 }
+
+/* ---- automatic answer key check ---- */
+
+.keycheck {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.keycheck h3 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.kc-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.kc-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.kc-item.good {
+  background: var(--good-soft);
+}
+
+.kc-item.bad {
+  background: var(--bad-soft);
+}
+
+.kc-n {
+  width: 28px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.kc-item input {
+  flex: 1;
+  min-width: 120px;
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.kc-item input:focus {
+  border-color: var(--accent);
+}
+
+.kc-letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kc-letters button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-weight: 800;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--line) inset;
+}
+
+.kc-letters button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+
+.kc-sol {
+  width: 100%;
+  padding-left: 36px;
+  font-weight: 700;
+  color: var(--good);
+  font-size: 14px;
+}
+
+.kc-accept {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.listen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.listen-ico {
+  font-size: 28px;
+}

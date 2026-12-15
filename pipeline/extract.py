@@ -507,7 +507,101 @@ def doc_key(kind: str, num: str) -> str:
     return f"{kind}{num}"
 
 
-def build_exam(subject: str, level: str, year: int, session: str, files: list[dict], raw: Path, pdf_out: Path):
+# ---------------------------------------------------------------------------
+# Answer keys (automatic checking in the app)
+# ---------------------------------------------------------------------------
+
+KEY_LINE = re.compile(r"^\s*(\d{1,2})\s*[.)]?\s+(.{1,60}?)\s*$")
+KEY_PAIRS = re.compile(r"(?<![\d\w])(\d{1,2})\s*[.)]?\s+([A-H])(?![\w])")
+
+
+def parse_key(sol_lines: list[Line]) -> list[dict] | None:
+    """Pull "1. C" / "2. at the station" style answer lists out of an útmutató section.
+
+    Returns [{"n": "1", "a": ["C"]}, ...] only when it clearly is a key: at least 3 items
+    numbered consecutively with short answers. Item 0 (the worked example) is skipped.
+    """
+    pairs: list[tuple[int, str]] = []
+    for l in sol_lines:
+        t = l.text.strip()
+        if re.search(r"\bpont|összesen|feladat|task\b", t, re.I):
+            continue
+        many = KEY_PAIRS.findall(t)
+        # a whole line of letter pairs, e.g. "1. B   2. D   3. A"
+        if len(many) >= 2 and len(KEY_PAIRS.sub("", t).strip(" |\t")) <= 2:
+            pairs += [(int(n), a) for n, a in many]
+            continue
+        m = KEY_LINE.match(t)
+        if m:
+            ans = m.group(2).strip()
+            if len(ans.split()) <= 8 and not ans.endswith(":"):
+                pairs.append((int(m.group(1)), ans))
+    pairs = [p for p in pairs if p[0] > 0]
+    if len(pairs) < 3:
+        return None
+    chain = longest_chain(list(enumerate(n for n, _ in pairs)))
+    if len(chain) < 3:
+        return None
+    out = []
+    for idx, n in chain:
+        ans = pairs[idx][1]
+        alts = [a.strip() for a in re.split(r"\s+/\s+|\s*;\s*|\s+OR\s+|\s+vagy\s+", ans) if a.strip()]
+        out.append({"n": str(n), "a": alts})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Audio (English listening)
+# ---------------------------------------------------------------------------
+
+
+def audio_tracks(exam_id: str, files: list[dict], raw: Path, out: Path, bundle: bool) -> list[dict]:
+    """mp3 -> streamed live from the official URL (bundled too with --bundle-audio);
+    zip -> unpacked into separate tracks (a zip can't be streamed by a browser)."""
+    import zipfile
+
+    tracks = []
+    for f in sorted((f for f in files if f["ext"] in ("mp3", "zip")), key=lambda f: f["name"]):
+        src = raw / f["file"] if f.get("file") else None
+        if f["ext"] == "mp3":
+            t = {"title": "Hanganyag" + (f" {f['num']}" if f["num"] else ""), "url": f["url"]}
+            if bundle and src and src.exists():
+                dest = out / "audio" / exam_id / f["name"]
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.exists():
+                    shutil.copyfile(src, dest)
+                t["file"] = str(dest.relative_to(out))
+            tracks.append(t)
+        elif src and src.exists():
+            try:
+                with zipfile.ZipFile(src) as z:
+                    names = sorted(n for n in z.namelist() if n.lower().endswith(".mp3") and not n.startswith("__MACOSX"))
+                    for k, n in enumerate(names):
+                        dest = out / "audio" / exam_id / f"{k + 1:02d}.mp3"
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        if not dest.exists():
+                            dest.write_bytes(z.read(n))
+                        title = Path(n).stem.replace("_", " ").strip() or f"Sáv {k + 1}"
+                        tracks.append({"title": title, "url": f["url"], "file": str(dest.relative_to(out))})
+            except zipfile.BadZipFile:
+                print(f"   ! bad zip {src}", file=sys.stderr)
+        else:
+            # not downloaded: still offer the official link
+            tracks.append({"title": "Hanganyag (zip)", "url": f["url"]})
+    return tracks
+
+
+def track_for(n: int, tracks: list[dict]) -> int:
+    rx = re.compile(rf"(?:task|feladat|track|sáv)?\s*0?{n}(?!\d)", re.I)
+    for k, t in enumerate(tracks):
+        if rx.search(t["title"]) and re.search(r"\d", t["title"]):
+            return k
+    return 0
+
+
+def build_exam(subject: str, level: str, year: int, session: str, files: list[dict], raw: Path, out: Path,
+               bundle_audio: bool = False):
+    pdf_out = out / "pdf"
     exam_id = f"{subject}-{level}-{year}{session}"
     fls = sorted([f for f in files if f["kind"] == "fl" and f.get("file")], key=lambda f: f["num"])
     uts = sorted([f for f in files if f["kind"] == "ut" and f.get("file")], key=lambda f: f["num"])
@@ -516,7 +610,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
 
     docs: dict[str, Doc] = {}
     meta_docs = []
-    for f in fls + uts + [f for f in files if f["kind"] not in ("fl", "ut") and f.get("file")]:
+    for f in fls + uts + [f for f in files if f["kind"] not in ("fl", "ut") and f.get("file") and f["ext"] == "pdf"]:
         key = doc_key(f["kind"], f["num"])
         src = raw / f["file"]
         try:
@@ -574,6 +668,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         if s.part not in part_order:
             part_order.append(s.part)
 
+    tracks = audio_tracks(exam_id, files, raw, out, bundle_audio)
     items = []
     src_ids: dict[str, str] = {}
     for s in source_segs:
@@ -608,6 +703,12 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         }
         if s.part in src_ids:
             it["ctx"] = src_ids[s.part]
+        if subject == "angol" and sol:
+            key = parse_key(sol.lines)
+            if key:
+                it["key"] = key
+        if tracks and re.search(r"hallott", s.part or "", re.I):
+            it["aud"] = track_for(s.n, tracks)
         if garbled(blocks) or has_figure(s.doc, s.rects):
             it["fig"] = True
         items.append({k: v for k, v in it.items() if v is not None})
@@ -637,10 +738,6 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         w += 0 if t.get("read") else tw
     flush()
 
-    extra = [
-        {"title": "Hanganyag" if f["ext"] in ("mp3", "zip") else f["name"], "url": f["url"]}
-        for f in files if f["ext"] in ("mp3", "zip")
-    ]
     graded = [t for t in items if not t.get("read")]
     meta = {
         "id": exam_id, "subject": subject, "level": level, "year": year, "session": session,
@@ -648,8 +745,8 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         "pts": sum(t.get("pts") or 0 for t in graded) or None,
         "lessons": lessons,
     }
-    if extra:
-        meta["extra"] = extra
+    if tracks:
+        meta["audio"] = tracks
     meta = {k: v for k, v in meta.items() if v is not None}
     for d in docs.values():
         d.pdf.close()
@@ -661,6 +758,8 @@ def main() -> None:
     ap.add_argument("--raw", default="data/raw")
     ap.add_argument("--out", default="app/public/data")
     ap.add_argument("--only", help="substring filter on exam id, for debugging")
+    ap.add_argument("--bundle-audio", action="store_true",
+                    help="copy English mp3s into the app (fully offline; large). Default: stream live from oktatas.hu")
     args = ap.parse_args()
     raw, out = Path(args.raw), Path(args.out)
     manifest = json.loads((raw / "manifest.json").read_text())
@@ -674,7 +773,7 @@ def main() -> None:
         if args.only and args.only not in eid:
             continue
         try:
-            res = build_exam(subj, lvl, yr, sess, files, raw, out / "pdf")
+            res = build_exam(subj, lvl, yr, sess, files, raw, out, args.bundle_audio)
         except Exception as e:  # keep going; report
             import traceback
             traceback.print_exc()
@@ -686,7 +785,9 @@ def main() -> None:
         (out / "exams" / f"{eid}.json").write_text(json.dumps(exam, ensure_ascii=False, separators=(",", ":")))
         index.append(meta)
         nsol = sum(1 for t in exam["items"] if t.get("sol"))
-        print(f"{eid:28s} tasks={meta['tasks']:3d} sol={nsol:3d} pts={meta.get('pts')}", file=sys.stderr)
+        nkey = sum(1 for t in exam["items"] if t.get("key"))
+        print(f"{eid:28s} tasks={meta['tasks']:3d} sol={nsol:3d} keys={nkey:3d} audio={len(meta.get('audio', []))} "
+              f"pts={meta.get('pts')}", file=sys.stderr)
     if not args.only:
         (out / "index.json").write_text(json.dumps(
             {"generated": datetime.now(timezone.utc).isoformat(), "exams": index},
