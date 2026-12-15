@@ -40,10 +40,77 @@ FILE_RE = re.compile(
 )
 
 
+def complete_chain(s: requests.Session, host: str) -> None:
+    """Some servers (www.oktatas.hu) don't send their intermediate certificate. Browsers then
+    download it from the "CA Issuers" URL inside the server certificate (AIA); do the same and
+    verify normally against the standard roots plus the fetched intermediates."""
+    import socket
+    import ssl
+    import tempfile
+
+    import certifi
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+
+    # read (not trust) the server's certificate, only to learn where its issuer lives
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((host, 443), timeout=30) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
+        cert = x509.load_der_x509_certificate(tls.getpeercert(binary_form=True))
+    leaf = cert
+    extra = []
+    for _ in range(3):  # follow at most a few intermediates up the chain
+        try:
+            aia = cert.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+        except x509.ExtensionNotFound:
+            break
+        urls = [d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS]
+        if not urls:
+            break
+        data = requests.get(urls[0], timeout=30, headers=UA).content  # plain http is fine: verified below against the roots
+        try:
+            cert = x509.load_der_x509_certificate(data)
+        except ValueError:
+            cert = x509.load_pem_x509_certificate(data)
+        if cert.issuer == cert.subject:  # reached a root: only roots from the trust store count
+            break
+        extra.append(cert.public_bytes(Encoding.PEM).decode())
+    if not extra:
+        raise RuntimeError(f"{host}: TLS verification failed and no intermediate certificate could be found")
+
+    # The fetched intermediates came over plain http from a URL the (still untrusted) server chose.
+    # Only use them if leaf + intermediates form a complete chain to a trusted root, for this host name.
+    # (Python 3.13 would otherwise accept any certificate in the bundle as a trust anchor.)
+    from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
+
+    roots = x509.load_pem_x509_certificates(Path(certifi.where()).read_bytes()) if Path(certifi.where()).stat().st_size else []
+    if not roots:
+        raise RuntimeError("no trusted root certificates available")
+    inters = [x509.load_pem_x509_certificate(p.encode()) for p in extra]
+    try:
+        PolicyBuilder().store(Store(roots)).build_server_verifier(x509.DNSName(host)).verify(leaf, inters)
+    except VerificationError as e:
+        raise RuntimeError(f"{host}: certificate chain does not lead to a trusted root ({e}); refusing") from None
+    bundle = tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False)
+    bundle.write(Path(certifi.where()).read_text() + "\n" + "\n".join(extra))
+    bundle.close()
+    s.verify = bundle.name
+    print(f"  {host}: added {len(extra)} missing intermediate certificate(s)", file=sys.stderr)
+
+
 def session_get(s: requests.Session, url: str, **kw) -> requests.Response:
     for attempt in range(5):
         try:
-            r = s.get(url, timeout=60, **kw)
+            try:
+                # verify passed explicitly: otherwise REQUESTS_CA_BUNDLE silently overrides s.verify
+                r = s.get(url, timeout=60, verify=s.verify, **kw)
+            except requests.exceptions.SSLError:
+                if s.verify is not True:
+                    raise
+                complete_chain(s, urlparse(url).hostname)
+                r = s.get(url, timeout=60, verify=s.verify, **kw)
             if r.status_code < 500:
                 return r
         except requests.RequestException as e:  # pragma: no cover - network
