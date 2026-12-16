@@ -48,7 +48,15 @@ export default defineConfig({
             options: { cacheName: 'hg-pdfjs', expiration: { maxEntries: 6 } },
           },
           {
-            urlPattern: ({ url }) => /\/data\/(pdf|exams|audio)\//.test(url.pathname),
+            // exam texts and the index can be corrected in a new release: always ask the network first,
+            // fall back to the copy saved for offline use (same cache as the "offline download" button)
+            urlPattern: ({ url }) => /\/data\/(exams\/|index\.json)/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'hg-pdf', networkTimeoutSeconds: 4, expiration: { maxEntries: 3000 } },
+          },
+          {
+            // the official PDFs and recordings never change
+            urlPattern: ({ url }) => /\/data\/(pdf|audio)\//.test(url.pathname),
             // Same cache name the "offline download" button fills (screens/Profile.tsx)
             handler: 'CacheFirst',
             options: {

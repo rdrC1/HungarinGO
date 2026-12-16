@@ -896,3 +896,21 @@ textarea.input {
 .install .btn {
   gap: 8px;
 }
+
+.update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + var(--safe-b, 0px));
+  z-index: 80;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 650;
+  font-size: 14.5px;
+  white-space: nowrap;
+  animation:
+    fade-up 220ms var(--ease-out),
+    fade 300ms ease-in 2700ms reverse forwards;
+}
