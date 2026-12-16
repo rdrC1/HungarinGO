@@ -315,3 +315,8 @@
 .locked-row .grow b {
   color: var(--text-2);
 }
+.next .skip-study {
+  display: flex;
+  margin: 10px auto 0;
+  font-size: 14px;
+}

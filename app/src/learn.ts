@@ -90,8 +90,10 @@ export interface Gate {
   ready: boolean
   done: number
   total: number
-  /** practice for this subject is open: every topic at the level is learned */
+  /** practice for this subject is open: every topic at the level is learned, or the learner skipped ahead */
   open: boolean
+  /** open only because the learner chose to skip the notes */
+  skipped: boolean
   next?: Topic
 }
 
@@ -99,14 +101,20 @@ export interface Gate {
 export function useGate(subject: SubjectId | undefined, level: Level | undefined): Gate {
   const { notes } = useNotes(subject)
   const learned = useStore((s) => s.learned)
-  if (!notes || !subject || !level) return { ready: false, done: 0, total: 0, open: false }
+  const skip = useStore((s) => (subject ? !!s.skipStudy[subject] : false))
+  if (!notes || !subject || !level) return { ready: false, done: 0, total: 0, open: false, skipped: false }
   const all = topicsFor(notes, level)
   const done = all.filter((t) => learned[topicKey(subject, t.id)]).length
+  const complete = all.length > 0 && done === all.length
   return {
     ready: true,
     done,
     total: all.length,
-    open: all.length > 0 && done === all.length,
+    open: complete || skip,
+    skipped: skip && !complete,
     next: all.find((t) => !learned[topicKey(subject, t.id)]),
   }
 }
+
+/** "a matek", "az angol": the Hungarian definite article for a word. */
+export const withArticle = (w: string) => `${/^[aáeéiíoóöőuúüű]/i.test(w) ? 'az' : 'a'} ${w}`

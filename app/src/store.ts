@@ -47,6 +47,8 @@ export interface State {
   learned: Record<string, number>
   /** practice inside a study topic, kept apart from the course: "subject:topicId" -> taskId -> best score */
   practice: Record<string, Record<string, number>>
+  /** subjects whose practice was opened before finishing the study notes */
+  skipStudy: Partial<Record<SubjectId, number>>
 }
 
 const KEY = 'hungaringo:v2'
@@ -74,6 +76,7 @@ function fresh(): State {
     notes: {},
     learned: {},
     practice: {},
+    skipStudy: {},
   }
 }
 
@@ -265,5 +268,15 @@ export function gradePractice(topic: string, id: string, score: number) {
   setState((s) => {
     const prev = s.practice[topic] ?? {}
     return { practice: { ...s.practice, [topic]: { ...prev, [id]: Math.max(prev[id] ?? 0, score) } } }
+  })
+}
+
+/** Open (or close again) a subject's practice without finishing its study notes. */
+export function setSkipStudy(subject: SubjectId, on: boolean) {
+  setState((s) => {
+    const skipStudy = { ...s.skipStudy }
+    if (on) skipStudy[subject] = Date.now()
+    else delete skipStudy[subject]
+    return { skipStudy }
   })
 }

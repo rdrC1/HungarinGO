@@ -315,3 +315,12 @@
   font-size: 13px;
   font-weight: 650;
 }
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

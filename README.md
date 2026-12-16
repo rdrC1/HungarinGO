@@ -9,7 +9,8 @@ naponta. A tanulás a Tananyag fülön indul: a vizsgakövetelmények teljes any
 témához tartoznak valódi érettségi feladatok, ezekkel ott helyben lehet gyakorolni, és az eredmény a témánál
 látszik.
 
-Ha egy tárgy összes témáját megtanultad, megnyílik a Gyakorlás fül. Ott tárgyanként egy útvonal vár rövid, 1–4
+Ha egy tárgy összes témáját megtanultad, megnyílik a Gyakorlás fül. Aki mégis rögtön feladatokkal kezdene, egy
+megerősítés után tárgyanként kihagyhatja a tananyagot, és később vissza is zárhatja. Ott tárgyanként egy útvonal vár rövid, 1–4
 feladatos leckékből, ismétléssel. A feladatok témakörök szerint jönnek, nem feladatlaponként, és mentésenként
 más sorrendben, hogy ne egy-egy év sorait magold be.
 

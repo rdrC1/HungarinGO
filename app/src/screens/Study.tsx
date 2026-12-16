@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { LEVELS, SUBJECTS, SUBJECT_ORDER, daysToExam } from '../data'
-import { setLearned, setState, useStore } from '../store'
+import { setLearned, setSkipStudy, setState, useStore } from '../store'
 import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
@@ -11,6 +11,7 @@ import {
   useGate,
   useNotes,
   visible,
+  withArticle,
   type Group,
   type LRun,
   type ListNode,
@@ -245,7 +246,14 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
             {next.title}
           </a>
         )}
-        {planLevel && gate.open ? (
+        {planLevel && gate.skipped ? (
+          <p className="study-unlock faint">
+            A gyakorlást a tananyag előtt megnyitottad.{' '}
+            <button className="linkbtn" onClick={() => setSkipStudy(subject, false)}>
+              Visszazárás
+            </button>
+          </p>
+        ) : planLevel && gate.open ? (
           <>
             <p className="study-unlock">
               {samePlan || !next
@@ -260,8 +268,8 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
           planLevel &&
           samePlan && (
             <p className="study-unlock faint">
-              <Icon name="lock" size={14} /> Ha mind a {all.length} témát megtanultad, megnyílik a{' '}
-              {SUBJECTS[subject].short.toLowerCase()} gyakorlás.
+              <Icon name="lock" size={14} /> Ha mind a {all.length} témát megtanultad, megnyílik{' '}
+              {withArticle(SUBJECTS[subject].short.toLowerCase())} gyakorlás.
             </p>
           )
         )}

@@ -9,11 +9,11 @@ import {
   type CourseTrack,
   type PlannedLesson,
 } from '../course'
-import { levelOf, setState, useStore } from '../store'
+import { levelOf, setSkipStudy, setState, useStore } from '../store'
 import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
-import { useGate } from '../learn'
+import { useGate, withArticle } from '../learn'
 import { useCourse, usePlan } from './hooks'
 import './home.css'
 import type { Level, SubjectId } from '../types'
@@ -51,6 +51,19 @@ function Locked({ subject, level }: { subject: SubjectId; level: Level }) {
       <a className="btn block" href={gate.next ? `#/study/${subject}/${gate.next.id}` : `#/study/${subject}`}>
         {gate.done ? 'Tananyag folytatása' : 'Tananyag kezdése'}
       </a>
+      <button
+        className="textbtn center skip-study"
+        onClick={() => {
+          if (
+            confirm(
+              `Megnyitod ${withArticle(SUBJECTS[subject].short.toLowerCase())} gyakorlást a tananyag nélkül? A témák megmaradnak, és a Tananyag fülön bármikor visszazárhatod.`,
+            )
+          )
+            setSkipStudy(subject, true)
+        }}
+      >
+        Kihagyom a tananyagot
+      </button>
     </section>
   )
 }
