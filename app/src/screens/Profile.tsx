@@ -17,6 +17,7 @@ import { Icon } from '../icons'
 import { Bar } from '../components/ui'
 import { useInstall } from '../install'
 import { InstallSheet } from '../components/Install'
+import { useGate } from '../learn'
 import { useCatalog, usePlan } from './hooks'
 import './profile.css'
 
@@ -331,21 +332,38 @@ export default function Profile() {
 }
 
 function SubjectProgress({ subject, level }: { subject: SubjectId; level: Level }) {
-  const { cat } = useCatalog(subject, level)
+  const gate = useGate(subject, level)
+  const { cat } = useCatalog(gate.open ? subject : undefined, level)
   const tasks = useStore((s) => s.tasks)
   const ids = cat?.tasks.filter((r) => !(r[5] & F_READ)).map((r) => r[0]) ?? []
   const n = ids.filter((id) => tasks[id]).length
   return (
-    <div className="row stack" style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}>
+    <a
+      className="row stack"
+      href={gate.open ? '#/learn' : `#/study/${subject}`}
+      onClick={() => setState({ current: subject })}
+      style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}
+    >
       <div className="sp-top">
         <span className="subject-mark" />
         <b>
           {SUBJECTS[subject].short} {LEVEL_SHORT[level]}
         </b>
-        <span className="end num">{cat ? `${n} / ${ids.length}` : ''}</span>
+        <span className="end num">{gate.ready ? `${gate.done} / ${gate.total} téma` : ''}</span>
       </div>
-      <Bar value={ids.length ? n / ids.length : 0} color="var(--c)" label={`${SUBJECTS[subject].short} haladás`} />
-    </div>
+      <Bar
+        value={gate.total ? gate.done / gate.total : 0}
+        color="var(--c)"
+        label={`${SUBJECTS[subject].short} tananyag`}
+      />
+      <small>
+        {!gate.ready
+          ? '\u00a0'
+          : gate.open
+            ? `Gyakorlás: ${cat ? `${n} / ${ids.length} feladat` : '…'}`
+            : 'Gyakorlás: a tananyag után nyílik meg'}
+      </small>
+    </a>
   )
 }
 

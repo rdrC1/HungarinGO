@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { LEVELS, SUBJECTS, SUBJECT_ORDER, daysToExam, loadCatalog } from '../data'
-import { buildCourse, nextLesson } from '../course'
+import { LEVELS, SUBJECTS, SUBJECT_ORDER, daysToExam } from '../data'
+import { loadNotes, topicsFor } from '../learn'
 import { getState, importProgress, setState, type Skill, type State } from '../store'
 import type { Level, SubjectId } from '../types'
 import { Icon } from '../icons'
 import { Bar, LogoMark } from '../components/ui'
-import { useStartLesson } from '../App'
 import './onboarding.css'
 
 type Draft = Pick<State, 'name' | 'examYear' | 'plan' | 'skill' | 'goal'>
@@ -19,9 +18,9 @@ function nextExamYear(now = new Date()) {
 
 const GOALS = [
   { xp: 20, label: '5 perc', sub: 'Egy rövid feladat naponta' },
-  { xp: 50, label: '10 perc', sub: 'Nagyjából egy lecke' },
-  { xp: 100, label: '20 perc', sub: 'Két lecke' },
-  { xp: 150, label: '30 perc vagy több', sub: 'Három lecke vagy egy teljes témakör' },
+  { xp: 50, label: '10 perc', sub: 'Nagyjából egy téma, feladatokkal' },
+  { xp: 100, label: '20 perc', sub: 'Két téma' },
+  { xp: 150, label: '30 perc vagy több', sub: 'Három téma vagy több' },
 ]
 
 const SKILLS: { id: Skill; label: string; sub: string }[] = [
@@ -256,50 +255,49 @@ function Choices({
 interface Summary {
   subject: SubjectId
   level: Level
-  lessons: number
-  tasks: number
-  tracks: string[]
+  topics: number
+  groups: string[]
 }
 
 function usePlanSummary(d: Draft) {
   const [rows, setRows] = useState<Summary[] | null>(null)
-  const seed = getState().seed
-  const key = JSON.stringify([d.plan, d.skill])
+  const key = JSON.stringify(d.plan)
   useEffect(() => {
     let alive = true
     const chosen = SUBJECT_ORDER.filter((s) => d.plan[s])
     Promise.all(
       chosen.map(async (s) => {
         const level = d.plan[s]!
-        const course = buildCourse(await loadCatalog(s, level), s, level, seed, d.skill)
+        const notes = await loadNotes(s)
         return {
           subject: s,
           level,
-          lessons: course.tracks.reduce((a, t) => a + t.lessons.length, 0),
-          tasks: course.tracks.reduce((a, t) => a + t.tasks, 0),
-          tracks: course.tracks.map((t) => t.title),
+          topics: topicsFor(notes, level).length,
+          groups: notes.groups.filter((g) => topicsFor({ ...notes, groups: [g] }, level).length).map((g) => g.title),
         }
       }),
-    ).then((r) => alive && setRows(r), () => alive && setRows([]))
+    ).then(
+      (r) => alive && setRows(r),
+      () => alive && setRows([]),
+    )
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, seed])
+  }, [key])
   return rows
 }
 
 function PlanStep({ d }: { d: Draft }) {
   const rows = usePlanSummary(d)
   const days = daysToExam(d.examYear)
-  const perDay = Math.max(0.5, d.goal / 50)
-  const total = rows?.reduce((a, r) => a + r.lessons, 0) ?? 0
-  const reach = days !== null ? Math.min(total, Math.round(days * perDay)) : null
+  const total = rows?.reduce((a, r) => a + r.topics, 0) ?? 0
   return (
     <>
       <h1>{d.name.trim() ? `${d.name.trim()}, ez a terved` : 'Ez a terved'}</h1>
       <p className="ob-sub">
-        Minden lecke 1–4 valódi érettségi feladat, különböző évekből. Amit elrontasz, az később visszajön ismétlésre.
+        Először a tananyagot veszed végig, témánként, mindegyikhez valódi érettségi feladatokkal. Ha egy tárgy minden
+        témája megvan, megnyílik a gyakorlás: leckék a régi érettségikből, ismétléssel.
       </p>
       {!rows && <div className="spinner" />}
       {rows && (
@@ -311,9 +309,12 @@ function PlanStep({ d }: { d: Draft }) {
                 <b>
                   {SUBJECTS[r.subject].name}, {LEVELS[r.level].toLowerCase()}
                 </b>
-                <small>{r.tracks.join(' · ')}</small>
+                <small>
+                  {r.groups.slice(0, 3).join(' · ')}
+                  {r.groups.length > 3 && ` és még ${r.groups.length - 3} témakör`}
+                </small>
               </span>
-              <span className="end">{r.lessons} lecke</span>
+              <span className="end">{r.topics} téma</span>
             </div>
           ))}
         </div>
@@ -324,21 +325,14 @@ function PlanStep({ d }: { d: Draft }) {
             <b className="num">{d.goal} XP</b>
             <small>napi cél</small>
           </div>
-          {days !== null ? (
+          <div>
+            <b className="num">{total}</b>
+            <small>téma összesen</small>
+          </div>
+          {days !== null && (
             <div>
               <b className="num">{days}</b>
               <small>nap a vizsgáig</small>
-            </div>
-          ) : (
-            <div>
-              <b className="num">{total}</b>
-              <small>lecke összesen</small>
-            </div>
-          )}
-          {reach !== null && (
-            <div>
-              <b className="num">{reach}</b>
-              <small>lecke addig napi céllal</small>
             </div>
           )}
         </div>
@@ -348,7 +342,6 @@ function PlanStep({ d }: { d: Draft }) {
 }
 
 function Finish({ d }: { d: Draft }) {
-  const start = useStartLesson()
   const [busy, setBusy] = useState(false)
   const first = useMemo(() => SUBJECT_ORDER.find((s) => d.plan[s]), [d.plan])
   const commit = () =>
@@ -360,26 +353,31 @@ function Finish({ d }: { d: Draft }) {
       onboarded: true,
     })
 
-  const startFirst = async () => {
-    if (!first) return
+  const openFirst = async () => {
+    if (!first) return commit()
     setBusy(true)
+    let topic = ''
     try {
-      const level = d.plan[first]!
-      const course = buildCourse(await loadCatalog(first, level), first, level, getState().seed, d.skill)
-      commit()
-      const n = nextLesson(course, getState().tasks)
-      if (n) await start(n.lesson.ids, `${n.track.title} · ${n.index + 1}. lecke`)
+      topic = topicsFor(await loadNotes(first), d.plan[first]!)[0]?.id ?? ''
     } catch {
-      commit()
+      /* offline: open the topic list */
     }
+    location.hash = topic ? `#/study/${first}/${topic}` : `#/study/${first}`
+    commit()
   }
 
   return (
     <>
-      <button className="btn block" onClick={startFirst} disabled={busy}>
-        {busy ? 'Betöltés…' : 'Első lecke indítása'}
+      <button className="btn block" onClick={openFirst} disabled={busy}>
+        {busy ? 'Betöltés…' : 'Első téma megnyitása'}
       </button>
-      <button className="textbtn center" onClick={commit}>
+      <button
+        className="textbtn center"
+        onClick={() => {
+          location.hash = '#/study'
+          commit()
+        }}
+      >
         Inkább körülnézek
       </button>
     </>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LEVEL_SHORT, SUBJECTS, daysToExam } from '../data'
+import { LEVELS, LEVEL_SHORT, SUBJECTS } from '../data'
 import {
   lessonDone,
   lessonStarted,
@@ -13,8 +13,10 @@ import { levelOf, setState, useStore } from '../store'
 import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
+import { useGate } from '../learn'
 import { useCourse, usePlan } from './hooks'
 import './home.css'
+import type { Level, SubjectId } from '../types'
 
 const lessonFacts = (l: PlannedLesson) => `${l.graded.length} feladat · ${yearsLabel(l.years)}`
 
@@ -25,20 +27,31 @@ function lessonMeta(l: PlannedLesson) {
   return l.part ? `${t} (${l.part[0]}/${l.part[1]})` : t
 }
 
-function Greeting() {
-  const name = useStore((s) => s.name)
-  const examYear = useStore((s) => s.examYear)
-  const days = daysToExam(examYear)
+/** Practice opens per subject once its study notes are done. */
+function Locked({ subject, level }: { subject: SubjectId; level: Level }) {
+  const gate = useGate(subject, level)
+  if (!gate.ready) return <div className="spinner" />
   return (
-    <header className="head home-head">
-      <div className="grow">
-        <h1>{name ? `Szia, ${name}!` : 'Tanulás'}</h1>
-        {days !== null && (
-          <p className="muted">{days === 0 ? 'Ma kezdődnek az írásbelik' : `${days} nap az írásbeliig`}</p>
-        )}
+    <section className="next locked">
+      <div className="next-label">
+        <Icon name="lock" size={14} />
+        {SUBJECTS[subject].short} {LEVEL_SHORT[level]} · zárva
       </div>
-      <Stats />
-    </header>
+      <h2>Előbb a tananyag</h2>
+      <p className="muted">
+        A gyakorlás leckéi a teljes {LEVELS[level].toLowerCase()} tananyagra épülnek. Ha minden témát megtanultál, itt
+        megnyílnak a valódi érettségi feladatok, ismétléssel együtt.
+      </p>
+      <div className="locked-progress">
+        <Bar value={gate.total ? gate.done / gate.total : 0} color="var(--c)" label="Megtanult témák" />
+        <span className="num">
+          {gate.done}/{gate.total} téma
+        </span>
+      </div>
+      <a className="btn block" href={gate.next ? `#/study/${subject}/${gate.next.id}` : `#/study/${subject}`}>
+        {gate.done ? 'Tananyag folytatása' : 'Tananyag kezdése'}
+      </a>
+    </section>
   )
 }
 
@@ -80,7 +93,8 @@ export function Home() {
   const tasks = useStore((s) => s.tasks)
   const start = useStartLesson()
   const current = plan.find((p) => p.subject === currentPref) ?? plan[0]
-  const { course, error } = useCourse(current?.subject, current?.level)
+  const gate = useGate(current?.subject, current?.level)
+  const { course, error } = useCourse(gate.open ? current?.subject : undefined, current?.level)
   const subj = current ? SUBJECTS[current.subject] : null
   const next = course && nextLesson(course, tasks)
   const tabsRef = useRef<HTMLDivElement>(null)
@@ -98,7 +112,10 @@ export function Home() {
 
   return (
     <div className="page home" style={{ '--c': subj?.color } as React.CSSProperties}>
-      <Greeting />
+      <header className="head">
+        <h1 className="grow">Gyakorlás</h1>
+        <Stats />
+      </header>
       <aside className="home-side">
         <SideCards />
       </aside>
@@ -126,8 +143,10 @@ export function Home() {
             Nincs kiválasztott tantárgy. <a href="#/profile">Beállítás a Profilban</a>
           </div>
         )}
+        {current && gate.ready && !gate.open && <Locked subject={current.subject} level={current.level} />}
+        {current && !gate.ready && <div className="spinner" />}
         {error && <div className="empty">Nem sikerült betölteni a feladatokat. Ellenőrizd az internetkapcsolatot.</div>}
-        {current && !course && !error && <div className="spinner" />}
+        {current && gate.open && !course && !error && <div className="spinner" />}
 
         {course && current && (
           <>

@@ -5,8 +5,13 @@ A feladatok a 2017 és 2026 közötti május–júniusi és októberi vizsgák f
 a hivatalos javítási-értékelési útmutatókat használja. Élőben: https://rdrc1.github.io/HungarinGO/
 
 Az első indításkor megkérdezi, melyik tárgyakból és milyen szinten érettségizel, mikor, és mennyi időd van
-naponta. Ebből rak össze tárgyanként egy útvonalat rövid, 1–4 feladatos leckékből. A feladatok témakörök szerint
-jönnek, nem feladatlaponként, és mentésenként más sorrendben, hogy ne egy-egy év sorait magold be.
+naponta. A tanulás a Tananyag fülön indul: a vizsgakövetelmények teljes anyaga, témánként, nulláról. Minden
+témához tartoznak valódi érettségi feladatok, ezekkel ott helyben lehet gyakorolni, és az eredmény a témánál
+látszik.
+
+Ha egy tárgy összes témáját megtanultad, megnyílik a Gyakorlás fül. Ott tárgyanként egy útvonal vár rövid, 1–4
+feladatos leckékből, ismétléssel. A feladatok témakörök szerint jönnek, nem feladatlaponként, és mentésenként
+más sorrendben, hogy ne egy-egy év sorait magold be.
 
 Minden feladat megjelenik szövegként, és egy gombbal az eredeti PDF megfelelő kivágásaként is. Megoldás után az
 útmutató hozzá tartozó része látszik, a teljes feladatlap és útmutató pedig a beépített PDF-nézőben nyitható meg.
@@ -23,12 +28,12 @@ Ahol az útmutató saját megfogalmazást is elfogad (indoklás, magyarázat, á
 mellett te döntöd el, jó volt-e. Ha az app tévesen utasít el egy választ, egy gombbal elfogadhatod. A
 fogalmazások és esszék kimaradtak, mert ezeket nem lehet megbízhatóan gépi úton értékelni.
 
-A Tananyag fülön a 2024-es vizsgakövetelmények teljes anyaga van, nulláról: matekból 32, történelemből 47,
-magyarból 59, angolból 25 téma. Rövid vázlatok, táblázatok és képletek, a végén önellenőrző kártyák. Az emelt
-szintű részek csak emelt szinten jelennek meg. Minden témából egy gombbal indíthatsz leckét azokból a valódi
-érettségi feladatokból, amelyek az adott témához tartoznak.
+A tananyag a 2024-es vizsgakövetelményeket követi: matekból 32, történelemből 47, magyarból 59, angolból 25
+téma. Rövid vázlatok, táblázatok és képletek, a végén önellenőrző kártyák. Az emelt szintű részek csak emelt
+szinten jelennek meg. A témánkénti gyakorlás külön számolódik: nem lépteti a Gyakorlás fül útvonalát, és nem
+kerül az ismétlésbe.
 
-Az ismétlés SM-2 ütemezéssel működik: ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban. Van még XP,
+A Gyakorlás fül leckéinél az ismétlés SM-2 ütemezéssel működik: ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban. Van még XP,
 napi cél és sorozat. Az angol hanganyag a hivatalos szerverről streamel, és zárolt képernyőn is vezérelhető.
 Tárgyanként minden letölthető offline használatra. Fiók nincs, a haladás a készüléken marad, és JSON-fájlba
 menthető.

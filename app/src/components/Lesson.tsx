@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LEVEL_SHORT, SUBJECTS, examTitle, pdfUrl } from '../data'
 import type { LessonItem } from '../course'
-import { addXp, getState, gradeTask, levelOf, liveStreak, saveNote, taskXp, useStore } from '../store'
+import { addXp, getState, gradePractice, gradeTask, levelOf, liveStreak, saveNote, taskXp, useStore } from '../store'
 import type { Exam, Region } from '../types'
 import { Icon } from '../icons'
 import { PdfCrops, PdfViewer } from './Pdf'
@@ -15,7 +15,8 @@ interface Result {
   score: number
   detail: string
   xp: number
-  days: number
+  /** next review in days; null when practising a study topic (no review schedule) */
+  days: number | null
 }
 
 function haptic(ms: number | number[]) {
@@ -30,7 +31,18 @@ const verdict = (s: number) => (s >= 0.99 ? 'Helyes' : s > 0 ? 'Részben helyes'
 const tone = (s: number) => (s >= 0.99 ? 'ok' : s > 0 ? 'part' : 'miss')
 const inDays = (d: number) => (d <= 1 ? 'holnap' : `${d} nap múlva`)
 
-export default function Lesson({ items, title, onExit }: { items: LessonItem[]; title: string; onExit: () => void }) {
+export default function Lesson({
+  items,
+  title,
+  practice,
+  onExit,
+}: {
+  items: LessonItem[]
+  title: string
+  /** study topic key: results count for that topic only, not for the course or review */
+  practice?: string
+  onExit: () => void
+}) {
   const [i, setI] = useState(0)
   const [phase, setPhase] = useState<Phase>('ask')
   const [results, setResults] = useState<Result[]>([])
@@ -74,7 +86,9 @@ export default function Lesson({ items, title, onExit }: { items: LessonItem[]; 
 
   const grade = (score: number, detail: string) => {
     if (!task) return
-    const days = gradeTask(task.id, score)
+    let days: number | null = null
+    if (practice) gradePractice(practice, task.id, score)
+    else days = gradeTask(task.id, score)
     const xp = taskXp(score, task.pts)
     addXp(xp)
     setEarned((e) => e + xp)
@@ -102,7 +116,7 @@ export default function Lesson({ items, title, onExit }: { items: LessonItem[]; 
     next()
   }
 
-  if (done) return <LessonDone title={title} earned={earned} results={results} before={before} onExit={onExit} />
+  if (done) return <LessonDone title={title} practice={!!practice} earned={earned} results={results} before={before} onExit={onExit} />
   if (!exam || !task) return null
 
   const subj = SUBJECTS[exam.subject]
@@ -272,7 +286,7 @@ export default function Lesson({ items, title, onExit }: { items: LessonItem[]; 
                     {last.detail && last.score < 0.99 ? ` · ${last.detail}` : ''}
                   </b>
                   <small>
-                    +{last.xp} XP · újra {inDays(last.days)}
+                    +{last.xp} XP{last.days !== null && ` · újra ${inDays(last.days)}`}
                   </small>
                 </div>
               </div>
@@ -364,12 +378,14 @@ function Grader({ pts, onGrade }: { pts?: number; onGrade: (s: number, detail: s
 
 function LessonDone({
   title,
+  practice,
   earned,
   results,
   before,
   onExit,
 }: {
   title: string
+  practice: boolean
   earned: number
   results: Result[]
   before: { streak: number; xp: number }
@@ -392,7 +408,7 @@ function LessonDone({
       <div className="lesson-scroll">
         <div className="done-body">
           <p className="faint">{title}</p>
-          <h2>Lecke kész</h2>
+          <h2>{practice ? 'Gyakorlás kész' : 'Lecke kész'}</h2>
           <div className="done-stats">
             <div>
               <b className="num">+{earned}</b>

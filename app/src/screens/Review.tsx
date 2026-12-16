@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import { Stats } from '../components/ui'
 import { useStartLesson } from '../App'
+import { useGate } from '../learn'
 import { usePlan } from './hooks'
 import type { Level, SubjectId } from '../types'
 
@@ -118,11 +119,12 @@ export function Review() {
           </button>
         )}
         {plan.map((p) => (
-          <button
+          <MixedRow
             key={p.subject}
-            className="row"
-            disabled={!!busy}
-            onClick={async () => {
+            subject={p.subject}
+            level={p.level}
+            busy={busy}
+            onStart={async () => {
               setBusy(p.subject)
               try {
                 await start(await mixed(p.subject, p.level), `Vegyes · ${SUBJECTS[p.subject].short}`)
@@ -130,23 +132,53 @@ export function Review() {
                 setBusy(null)
               }
             }}
-            style={{ '--c': SUBJECTS[p.subject].color } as React.CSSProperties}
-          >
-            <span className="subject-mark" />
-            <span className="grow">
-              <b>
-                Vegyes · {SUBJECTS[p.subject].short} {LEVEL_SHORT[p.level]}
-              </b>
-              <small>Új feladatok, vegyesen</small>
-            </span>
-            {busy === p.subject ? (
-              <span className="spinner small" />
-            ) : (
-              <Icon name="caretRight" size={16} className="faint" />
-            )}
-          </button>
+          />
         ))}
       </div>
     </div>
+  )
+}
+
+/** New mixed tasks for a subject; like the course, it opens once the subject's notes are learned. */
+function MixedRow({
+  subject,
+  level,
+  busy,
+  onStart,
+}: {
+  subject: SubjectId
+  level: Level
+  busy: string | null
+  onStart: () => void
+}) {
+  const gate = useGate(subject, level)
+  const style = { '--c': SUBJECTS[subject].color } as React.CSSProperties
+  const name = `Vegyes · ${SUBJECTS[subject].short} ${LEVEL_SHORT[level]}`
+  if (!gate.open)
+    return (
+      <a
+        className="row locked-row"
+        href={gate.next ? `#/study/${subject}/${gate.next.id}` : `#/study/${subject}`}
+        style={style}
+      >
+        <Icon name="lock" size={18} className="faint" />
+        <span className="grow">
+          <b>{name}</b>
+          <small>
+            {gate.ready ? `A tananyag után nyílik meg · ${gate.done}/${gate.total} téma` : 'A tananyag után nyílik meg'}
+          </small>
+        </span>
+        <Icon name="caretRight" size={16} className="faint" />
+      </a>
+    )
+  return (
+    <button className="row" disabled={!!busy} onClick={onStart} style={style}>
+      <span className="subject-mark" />
+      <span className="grow">
+        <b>{name}</b>
+        <small>Új feladatok, vegyesen</small>
+      </span>
+      {busy === subject ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
+    </button>
   )
 }

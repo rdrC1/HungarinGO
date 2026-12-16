@@ -26,11 +26,17 @@ import bulb from '@phosphor-icons/core/assets/regular/lightbulb.svg?raw'
 import warn from '@phosphor-icons/core/assets/regular/warning.svg?raw'
 import checkCircle from '@phosphor-icons/core/assets/fill/check-circle-fill.svg?raw'
 import circle from '@phosphor-icons/core/assets/regular/circle.svg?raw'
+import exam from '@phosphor-icons/core/assets/regular/exam.svg?raw'
+import examFill from '@phosphor-icons/core/assets/fill/exam-fill.svg?raw'
+import lock from '@phosphor-icons/core/assets/regular/lock-simple.svg?raw'
 import menuDots from '@phosphor-icons/core/assets/bold/dots-three-vertical-bold.svg?raw'
 
 const inner = (svg: string) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
 
 const ICONS = {
+  exam,
+  examFill,
+  lock,
   book,
   bookFill,
   bulb,

@@ -1,86 +1,25 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { DATA, LEVELS, SUBJECTS, SUBJECT_ORDER } from '../data'
+import { LEVELS, SUBJECTS, SUBJECT_ORDER, daysToExam } from '../data'
 import { setLearned, setState, useStore } from '../store'
 import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
-import type { Level, Run, SubjectId } from '../types'
+import {
+  topicKey,
+  topicPool,
+  topicsFor,
+  useGate,
+  useNotes,
+  visible,
+  type Group,
+  type LRun,
+  type ListNode,
+  type Node,
+  type Notes,
+  type Topic,
+} from '../learn'
+import type { Level, SubjectId } from '../types'
 import './study.css'
-
-/* ------------------------------ data ------------------------------ */
-
-type LRun = Run // flags: 1 bold, 2 italic, 4 sup, 8 sub, 16 formula
-interface Item {
-  r: LRun[]
-  c?: ListNode
-}
-interface ListNode {
-  t: 'ul' | 'ol'
-  i: Item[]
-}
-type Node =
-  | { t: 'p' | 'note' | 'warn'; r: LRun[] }
-  | ListNode
-  | { t: 'tb'; rows: LRun[][][] }
-  | { t: 'qa'; q: LRun[]; a: LRun[] }
-interface Section {
-  h: string
-  e?: 1
-  b: Node[]
-}
-interface Topic {
-  id: string
-  title: string
-  sum: string
-  e?: 1
-  s: Section[]
-  /** linked tasks ("taskId" or "taskId@readingCardId"), közép / emelt, newest first */
-  k: string[]
-  x: string[]
-}
-interface Group {
-  title: string
-  topics: Topic[]
-}
-interface Notes {
-  subject: SubjectId
-  groups: Group[]
-}
-
-const cache = new Map<SubjectId, Promise<Notes>>()
-function loadNotes(subject: SubjectId) {
-  let p = cache.get(subject)
-  if (!p) {
-    p = fetch(`${DATA}learn/${subject}.json`).then((r) => {
-      if (!r.ok) throw new Error(`${subject}: ${r.status}`)
-      return r.json()
-    })
-    p.catch(() => cache.delete(subject))
-    cache.set(subject, p)
-  }
-  return p
-}
-
-function useNotes(subject: SubjectId) {
-  const [state, setS] = useState<{ subject: SubjectId; notes: Notes | null; error: boolean }>({
-    subject,
-    notes: null,
-    error: false,
-  })
-  useEffect(() => {
-    let alive = true
-    loadNotes(subject).then(
-      (notes) => alive && setS({ subject, notes, error: false }),
-      () => alive && setS({ subject, notes: null, error: true }),
-    )
-    return () => {
-      alive = false
-    }
-  }, [subject])
-  return state.subject === subject ? state : { subject, notes: null, error: false }
-}
-
-const visible = (t: Topic, level: Level) => level === 'emelt' || !t.e
 
 /* ------------------------------ rendering ------------------------------ */
 
@@ -209,6 +148,23 @@ function useHash() {
 
 /* ------------------------------ screen ------------------------------ */
 
+function Greeting() {
+  const name = useStore((s) => s.name)
+  const examYear = useStore((s) => s.examYear)
+  const days = daysToExam(examYear)
+  return (
+    <header className="head home-head">
+      <div className="grow">
+        <h1>{name ? `Szia, ${name}!` : 'Tananyag'}</h1>
+        {days !== null && (
+          <p className="muted">{days === 0 ? 'Ma kezdődnek az írásbelik' : `${days} nap az írásbeliig`}</p>
+        )}
+      </div>
+      <Stats />
+    </header>
+  )
+}
+
 export default function Study() {
   const current = useStore((s) => s.current)
   const plan = useStore((s) => s.plan)
@@ -226,10 +182,7 @@ export default function Study() {
 
   return (
     <div className="page study" style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}>
-      <header className="head">
-        <h1 className="grow">Tananyag</h1>
-        <Stats />
-      </header>
+      <Greeting />
       <div className="seg seg-tight">
         {SUBJECT_ORDER.map((id) => (
           <button
@@ -260,12 +213,21 @@ export default function Study() {
 
 function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level; notes: Notes }) {
   const learned = useStore((s) => s.learned)
+  const practice = useStore((s) => s.practice)
+  const planLevel = useStore((s) => s.plan[subject])
+  const gate = useGate(subject, planLevel)
   const [q, setQ] = useState('')
   const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   const needle = fold(q.trim())
-  const all = notes.groups.flatMap((g) => g.topics.filter((t) => visible(t, level)))
-  const done = all.filter((t) => learned[`${subject}:${t.id}`]).length
-  const next = all.find((t) => !learned[`${subject}:${t.id}`])
+  const all = topicsFor(notes, level)
+  const done = all.filter((t) => learned[topicKey(subject, t.id)]).length
+  const next = all.find((t) => !learned[topicKey(subject, t.id)])
+  // practice for the subject opens once the notes at the planned level are done
+  const samePlan = planLevel === level
+  const openPractice = () => {
+    setState({ current: subject })
+    location.hash = '#/learn'
+  }
 
   return (
     <>
@@ -283,6 +245,26 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
             {next.title}
           </a>
         )}
+        {planLevel && gate.open ? (
+          <>
+            <p className="study-unlock">
+              {samePlan || !next
+                ? 'Minden témát megtanultál. Megnyílt a gyakorlás: leckék valódi érettségi feladatokból, ismétléssel.'
+                : `A ${LEVELS[planLevel].toLowerCase()} tananyag kész, a gyakorlás nyitva.`}
+            </p>
+            <button className={`btn block${next ? ' secondary' : ''} study-next`} onClick={openPractice}>
+              Tovább a gyakorláshoz
+            </button>
+          </>
+        ) : (
+          planLevel &&
+          samePlan && (
+            <p className="study-unlock faint">
+              <Icon name="lock" size={14} /> Ha mind a {all.length} témát megtanultad, megnyílik a{' '}
+              {SUBJECTS[subject].short.toLowerCase()} gyakorlás.
+            </p>
+          )
+        )}
       </div>
       <input
         className="study-search"
@@ -295,7 +277,7 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
       {notes.groups.map((g) => {
         const topics = g.topics.filter((t) => visible(t, level) && (!needle || fold(t.title + ' ' + t.sum).includes(needle)))
         if (!topics.length) return null
-        const n = topics.filter((t) => learned[`${subject}:${t.id}`]).length
+        const n = topics.filter((t) => learned[topicKey(subject, t.id)]).length
         return (
           <section key={g.title} className="study-group">
             <h2 className="section">
@@ -306,7 +288,10 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
             </h2>
             <div className="list">
               {topics.map((t) => {
-                const on = !!learned[`${subject}:${t.id}`]
+                const key = topicKey(subject, t.id)
+                const on = !!learned[key]
+                const pool = topicPool(t, level)
+                const tried = pool.filter((e) => practice[key]?.[e.split('@')[0]] !== undefined).length
                 return (
                   <a key={t.id} className="row" href={`#/study/${subject}/${t.id}`}>
                     <Icon name={on ? 'checkCircle' : 'circle'} size={22} className={on ? 'learned' : 'faint'} />
@@ -316,6 +301,11 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
                         {t.e && <span className="badge-e">emelt</span>}
                       </b>
                       <small>{t.sum}</small>
+                      {tried > 0 && (
+                        <small className="row-meta num">
+                          {tried}/{pool.length} feladat gyakorolva
+                        </small>
+                      )}
                     </span>
                     <Icon name="caretRight" size={16} className="faint" />
                   </a>
@@ -329,9 +319,11 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
   )
 }
 
-function pickPractice(t: Topic, level: Level, tasks: Record<string, unknown>, n = 4) {
-  const pool = level === 'emelt' ? (t.x.length ? t.x : t.k) : t.k.length ? t.k : t.x
-  const fresh = pool.filter((e) => !tasks[e.split('@')[0]])
+const NONE: Record<string, number> = {}
+
+function pickPractice(t: Topic, level: Level, tried: Record<string, number>, n = 4) {
+  const pool = topicPool(t, level)
+  const fresh = pool.filter((e) => tried[e.split('@')[0]] === undefined)
   const src = [...(fresh.length >= n ? fresh : pool)]
   for (let i = src.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -359,17 +351,18 @@ function TopicPage({
   topic: Topic
   group: Group
 }) {
-  const key = `${subject}:${topic.id}`
+  const key = topicKey(subject, topic.id)
   const on = useStore((s) => !!s.learned[key])
-  const tasks = useStore((s) => s.tasks)
+  const tried = useStore((s) => s.practice[key]) ?? NONE
   const start = useStartLesson()
-  const flat = notes.groups.flatMap((g) => g.topics.filter((t) => visible(t, level)))
+  const flat = topicsFor(notes, level)
   const at = flat.findIndex((t) => t.id === topic.id)
   const prev = at > 0 ? flat[at - 1] : null
   const next = at >= 0 && at < flat.length - 1 ? flat[at + 1] : null
   const sections = topic.s.filter((s) => level === 'emelt' || !s.e)
-  const pool = level === 'emelt' ? (topic.x.length ? topic.x : topic.k) : topic.k.length ? topic.k : topic.x
-  const solved = pool.filter((e) => tasks[e.split('@')[0]]).length
+  const pool = topicPool(topic, level)
+  const scores = pool.map((e) => tried[e.split('@')[0]]).filter((v) => v !== undefined)
+  const avg = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) : 0
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -419,11 +412,13 @@ function TopicPage({
         {pool.length > 0 && (
           <button
             className="btn block secondary"
-            onClick={() => start(pickPractice(topic, level, tasks), `Gyakorlás: ${topic.title}`)}
+            onClick={() => start(pickPractice(topic, level, tried), `Gyakorlás: ${topic.title}`, key)}
           >
             Gyakorold érettségi feladatokon
             <small>
-              {pool.length} feladat · {solved} megoldva
+              {scores.length
+                ? `${scores.length}/${pool.length} feladat gyakorolva · ${avg}% átlag`
+                : `${pool.length} feladat ehhez a témához`}
             </small>
           </button>
         )}

@@ -16,15 +16,15 @@ const Study = lazy(() => import('./screens/Study'))
 
 type Route = 'learn' | 'study' | 'review' | 'profile' | 'archive'
 const TABS: { id: Route; label: string; icon: IconName; active: IconName }[] = [
-  { id: 'learn', label: 'Tanulás', icon: 'house', active: 'houseFill' },
   { id: 'study', label: 'Tananyag', icon: 'book', active: 'bookFill' },
+  { id: 'learn', label: 'Gyakorlás', icon: 'exam', active: 'examFill' },
   { id: 'review', label: 'Ismétlés', icon: 'repeat', active: 'repeatFill' },
   { id: 'profile', label: 'Profil', icon: 'user', active: 'userFill' },
 ]
 
 function routeFromHash(): Route {
   const h = location.hash.replace(/^#\/?/, '').split('/')[0]
-  return (['learn', 'study', 'review', 'profile', 'archive'] as Route[]).includes(h as Route) ? (h as Route) : 'learn'
+  return (['learn', 'study', 'review', 'profile', 'archive'] as Route[]).includes(h as Route) ? (h as Route) : 'study'
 }
 
 function useTheme() {
@@ -43,7 +43,8 @@ function useTheme() {
 }
 
 /* -------- starting a lesson from anywhere -------- */
-type Start = (ids: string[], title: string) => Promise<void>
+/** practice: a study topic key, so the results count for that topic instead of the course */
+type Start = (ids: string[], title: string, practice?: string) => Promise<void>
 const LessonCtx = createContext<Start>(async () => {})
 export const useStartLesson = () => useContext(LessonCtx)
 
@@ -54,6 +55,7 @@ export default function App() {
   const [lesson, setLesson] = useState<{
     items: LessonItem[]
     title: string
+    practice?: string
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const due = useStore((s) => {
@@ -80,13 +82,13 @@ export default function App() {
     }
   }, [])
 
-  const start = useCallback<Start>(async (ids, title) => {
+  const start = useCallback<Start>(async (ids, title, practice) => {
     setLoading(true)
     try {
       const items = await loadItems(ids)
       if (!items.length) throw new Error('A feladatok nem tölthetők be.')
       history.pushState({ lesson: true }, '')
-      setLesson({ items, title })
+      setLesson({ items, title, practice })
     } catch (e) {
       alert(`Nem sikerült betölteni: ${(e as Error).message}`)
     } finally {
@@ -148,7 +150,7 @@ export default function App() {
             </div>
           }
         >
-          <Lesson items={lesson.items} title={lesson.title} onExit={closeLesson} />
+          <Lesson items={lesson.items} title={lesson.title} practice={lesson.practice} onExit={closeLesson} />
         </Suspense>
       )}
       <AudioPlayer />

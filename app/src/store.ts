@@ -45,6 +45,8 @@ export interface State {
   notes: Record<string, string>
   /** study topics marked as learned: "subject:topicId" -> time (ms) */
   learned: Record<string, number>
+  /** practice inside a study topic, kept apart from the course: "subject:topicId" -> taskId -> best score */
+  practice: Record<string, Record<string, number>>
 }
 
 const KEY = 'hungaringo:v2'
@@ -71,6 +73,7 @@ function fresh(): State {
     tasks: {},
     notes: {},
     learned: {},
+    practice: {},
   }
 }
 
@@ -243,12 +246,24 @@ export function importProgress(json: string) {
   else throw new Error('Ismeretlen fájlformátum')
 }
 
-/** Mark a study topic as learned (or not). */
+/** XP for working through a study topic's notes. */
+export const LEARN_XP = 10
+
+/** Mark a study topic as learned (or not). Learning one counts towards the daily goal. */
 export function setLearned(key: string, on: boolean) {
+  if (on && !state.learned[key]) addXp(LEARN_XP)
   setState((s) => {
     const learned = { ...s.learned }
     if (on) learned[key] = Date.now()
     else delete learned[key]
     return { learned }
+  })
+}
+
+/** Record a task answered while practising a study topic. It counts for the topic, not for the course or review. */
+export function gradePractice(topic: string, id: string, score: number) {
+  setState((s) => {
+    const prev = s.practice[topic] ?? {}
+    return { practice: { ...s.practice, [topic]: { ...prev, [id]: Math.max(prev[id] ?? 0, score) } } }
   })
 }

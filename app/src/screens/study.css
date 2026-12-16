@@ -296,3 +296,22 @@
   padding: 0 6px;
   font-size: 14px;
 }
+
+.study-unlock {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.study-unlock .ico {
+  vertical-align: -2px;
+}
+.study-unlock + .study-next {
+  margin-top: 10px;
+}
+.study .row small.row-meta {
+  margin-top: 4px;
+  color: var(--c, var(--brand));
+  font-size: 13px;
+  font-weight: 650;
+}

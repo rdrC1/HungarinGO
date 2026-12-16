@@ -291,3 +291,27 @@
     display: block;
   }
 }
+
+/* practice is locked until the subject's study notes are done */
+.next.locked {
+  border-top-color: var(--text-3);
+}
+.locked-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.locked-progress > :first-child {
+  flex: 1;
+}
+.locked-progress .num {
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.locked-row .grow b {
+  color: var(--text-2);
+}
