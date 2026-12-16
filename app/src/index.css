@@ -1,5 +1,7 @@
 /* ============================== tokens ============================== */
 :root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
   --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --bg: #f5f3ee;
@@ -153,6 +155,7 @@ p {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -200,6 +203,15 @@ p {
 }
 .tab[aria-current='page'] {
   color: var(--text);
+}
+.tab .ico {
+  transition: transform 120ms ease-out;
+}
+.tab:active .ico {
+  transform: scale(0.88);
+}
+.tab[aria-current='page'] .ico {
+  animation: tab-on 280ms var(--ease-spring);
 }
 .tab .dot {
   position: absolute;
@@ -326,6 +338,36 @@ p {
   color: var(--bg);
   font-weight: 800;
   font-size: 14px;
+}
+
+.goal-pill svg {
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+}
+.goal-pill circle {
+  stroke: var(--line-strong);
+}
+.goal-pill .goal-fill {
+  stroke: var(--gold);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--ease-out);
+  animation: ring-in 900ms var(--ease-out) 120ms backwards;
+}
+.goal-pill.hit .goal-fill {
+  animation:
+    ring-in 900ms var(--ease-out) 120ms backwards,
+    goal-done 500ms var(--ease-spring) 1000ms;
+}
+@keyframes goal-done {
+  50% {
+    stroke-width: 6;
+  }
+}
+@keyframes ring-in {
+  from {
+    stroke-dashoffset: 69.12;
+  }
 }
 
 /* ============================== buttons ============================== */
@@ -488,9 +530,16 @@ p {
 .row + .row {
   border-top: 1px solid var(--line);
 }
+button.row,
+a.row,
+label.row {
+  transition: background-color 120ms;
+}
 button.row:hover,
 a.row:hover,
-label.row:hover {
+label.row:hover,
+button.row:active:not(:disabled),
+a.row:active {
   background: var(--surface-2);
 }
 .row:disabled {
@@ -543,7 +592,9 @@ label.row:hover {
   height: 100%;
   border-radius: inherit;
   background: var(--fill, var(--brand));
-  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: left;
+  transition: width 500ms var(--ease-out);
+  animation: bar-in 700ms var(--ease-out) 80ms backwards;
 }
 
 /* ================================ sheet ================================ */
@@ -619,6 +670,53 @@ label.row:hover {
     transform: translateY(24px);
     opacity: 0;
   }
+}
+
+/* ================================ motion ================================
+   Short and functional: things arrive, fill up, or answer a tap. Nothing loops. */
+.screen-in {
+  animation: screen-in 240ms var(--ease-out);
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes tab-on {
+  50% {
+    transform: translateY(-2px) scale(1.08);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+details.fold > :not(summary) {
+  animation: fade-up 200ms var(--ease-out);
 }
 
 /* ============================== rich text ============================== */

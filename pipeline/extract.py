@@ -80,7 +80,63 @@ def span_flags(span, line_size: float, baseline: float) -> int:
     return f
 
 
-def read_lines(pdf: pymupdf.Document) -> list[Line]:
+# ---------------------------------------------------------------------------
+# Symbol fonts: PDFs typeset with Symbol / MT Extra / Wingdings put their glyphs in the Private Use Area
+# (U+F020-U+F0FF), which no browser font can draw (it shows up as empty boxes). Map them by font.
+# ---------------------------------------------------------------------------
+
+_SYMBOL = {  # Adobe Symbol encoding; 0x2D (minus) is set per subject
+    0x20: " ", 0x21: "!", 0x26: "&", 0x28: "(", 0x29: ")", 0x2A: "*", 0x2B: "+", 0x2C: ",", 0x2E: ".", 0x2F: "/",
+    **{0x30 + i: str(i) for i in range(10)},
+    0x3A: ":", 0x3B: ";", 0x3C: "<", 0x3D: "=", 0x3E: ">", 0x3F: "?", 0x40: "≅", 0x44: "Δ", 0x46: "Φ", 0x47: "Γ",
+    0x4C: "Λ", 0x50: "Π", 0x53: "Σ", 0x57: "Ω", 0x5B: "[", 0x5D: "]", 0x5E: "⊥", 0x5F: "_",
+    0x61: "α", 0x62: "β", 0x63: "χ", 0x64: "δ", 0x65: "ε", 0x66: "φ", 0x67: "γ", 0x68: "η", 0x6C: "λ", 0x6D: "μ",
+    0x70: "π", 0x72: "ρ", 0x73: "σ", 0x74: "τ", 0x77: "ω", 0x7B: "{", 0x7C: "|", 0x7D: "}", 0x7E: "∼",
+    0xA2: "′", 0xA3: "≤", 0xA5: "∞", 0xAB: "↔", 0xAC: "←", 0xAD: "↑", 0xAE: "→", 0xAF: "↓", 0xB0: "°", 0xB1: "±",
+    0xB2: "″", 0xB3: "≥", 0xB4: "×", 0xB5: "∝", 0xB7: "•", 0xB8: "÷", 0xB9: "≠", 0xBA: "≡", 0xBB: "≈", 0xBC: "…",
+    0xC6: "∅", 0xC7: "∩", 0xC8: "∪", 0xC9: "⊃", 0xCA: "⊇", 0xCC: "⊂", 0xCD: "⊆", 0xCE: "∈", 0xCF: "∉", 0xD0: "∠",
+    0xD6: "√", 0xD7: "·", 0xD8: "¬", 0xD9: "∧", 0xDA: "∨", 0xDB: "⇔", 0xDC: "⇐", 0xDE: "⇒", 0xE5: "∑", 0xF2: "∫",
+    # pieces of tall brackets and braces drawn over several lines: on a text line they mean nothing
+    **{c: "" for c in (*range(0xE6, 0xF0), *range(0xF3, 0xF5), *range(0xF6, 0xFF))},
+}
+_MT_EXTRA = {  # MathType's extra symbols: accents and arrows drawn above other glyphs
+    0x26: "", 0x29: "", 0x4D: "⋮", 0x53: "∢", 0x61: "↦", 0x72: "", 0x75: "", 0x76: "", 0x7B: "",
+}
+_WINGDINGS = {0x4C: "☹", 0x76: "•", 0xF3: "↔", 0xFC: "✓"}
+_WINGDINGS3 = {0x72: "△"}
+
+
+def _font_table(font: str) -> dict[int, str] | None:
+    f = font.split("+")[-1].lower().replace("-", "").replace(" ", "")
+    if f.startswith("symbol"):
+        return _SYMBOL
+    if f.startswith("mtextra"):
+        return _MT_EXTRA
+    if f.startswith("wingdings3"):
+        return _WINGDINGS3
+    if f.startswith("wingdings"):
+        return _WINGDINGS
+    return None
+
+
+def map_symbols(text: str, font: str, minus: str) -> str:
+    if not any("\ue000" <= ch <= "\uf8ff" for ch in text):
+        return text
+    table = _font_table(font) or {}
+    out = []
+    for ch in text:
+        cp = ord(ch)
+        if 0xF000 <= cp <= 0xF0FF:
+            c = cp - 0xF000
+            out.append(minus if c == 0x2D and table is _SYMBOL else table.get(c, "") if table else "")
+        elif 0xE000 <= cp <= 0xF8FF:
+            out.append("")  # unknown private glyph: better nothing than an empty box
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def read_lines(pdf: pymupdf.Document, minus: str = "−") -> list[Line]:
     out: list[Line] = []
     for pno, page in enumerate(pdf):
         d = page.get_text("dict", flags=pymupdf.TEXT_PRESERVE_LIGATURES | pymupdf.TEXT_MEDIABOX_CLIP)
@@ -97,13 +153,18 @@ def read_lines(pdf: pymupdf.Document) -> list[Line]:
                 base = statistics.median(s["origin"][1] for s in spans if s["size"] >= size * 0.85)
                 runs = []
                 for s in spans:
-                    t = s["text"]
+                    t = map_symbols(s["text"], s["font"], minus)
+                    if not t:
+                        continue
                     fl = span_flags(s, size, base)
                     if runs and runs[-1][1] == fl:
                         runs[-1] = (runs[-1][0] + t, fl)
                     else:
                         runs.append((t, fl))
                 text = "".join(r[0] for r in runs)
+                if "↦" in text:  # MT Extra stub + Symbol arrow = one "maps to" sign
+                    runs = [(re.sub(r"↦\s*→", "↦", r[0]), r[1]) for r in runs]
+                    text = "".join(r[0] for r in runs)
                 if not text.strip():
                     continue
                 x0, y0, x1, y1 = ln["bbox"]
@@ -421,15 +482,101 @@ def lines_to_blocks(ls: list[Line], right: float, strip_number=None) -> list[dic
     return blocks
 
 
-ODD = re.compile(r"[^\w\s.,;:!?()\[\]{}\"'„”“’‘«»<>=+\-–—−*/\\%°^|&#@$€§~…·×÷±≤≥≠≈√∞∑∫πΔαβγλμσφωΩ²³½¼¾⁄→←↔⇒⇔∈∉⊂⊆∪∩∅ℝℕℤℚ°′″•]")
+ODD = re.compile(r"[^\w\s.,;:!?()\[\]{}\"'„”“’‘«»<>=+\-–—−*/\\%°^|&#@$€§~…·×÷±≤≥≠≈√∞∑∫πΔαβγλμσφωΩ²³½¼¾⁄→←↔⇒⇔∈∉⊂⊆∪∩∅ℝℕℤℚ°′″•↦∢⋮✓△∼≅¬∧∨⇔⇒⇐≡∉⊃⊇⊥∝ΣΦΓΛΠεηρτχδ↑↓←]")
 
 
-def garbled(blocks: list[dict]) -> bool:
+PTS_ONLY = re.compile(r"^(?:[a-h]\)\s*)?\d+\s*pont$|^Ö\.:.*$|^[a-h]\)$|^[IVX]{1,4}\.$")
+# a lone exponent, index, numerator or operator: what a stacked formula leaves behind on its own line
+_TOK = r"[\w+−\-=<>≤≥()·∙π∫∑√,.]{1,4}"
+STACK_PIECE = re.compile(rf"^{_TOK}(?:\s+{_TOK}){{0,3}}$")
+
+
+def _btext(b: dict) -> str:
+    return "".join(r if isinstance(r, str) else r[0] for r in b["r"])
+
+
+def mend_point_cells(blocks: list[dict]) -> list[dict]:
+    """In marking-guide tables the points column ("2 pont") is read between two halves of a sentence:
+    "…fut az öt nap" / "2 pont" / "alatt." -> join the sentence and put the points after it."""
+    out = list(blocks)
+    i = 1
+    while i + 1 < len(out):
+        prev, mid, nxt = out[i - 1], out[i], out[i + 1]
+        pt, nt = _btext(prev).rstrip(), _btext(nxt).lstrip()
+        if (
+            re.fullmatch(r"\d+(?:-\d+)? pont", _btext(mid).strip())
+            and pt and nt and pt[-1] not in ".!?:;)"
+            and (nt[:1].islower() or nt[:1] == "(")
+            and not re.match(r"\d+ pont", nt)
+        ):
+            runs = list(prev["r"])
+            last = runs[-1]
+            lt = last if isinstance(last, str) else last[0]
+            hyph = lt.rstrip().endswith("-") and nt[:1].islower() and len(lt.rstrip()) > 1 and lt.rstrip()[-2].isalpha()
+            lt = lt.rstrip()[:-1] if hyph else lt.rstrip() + " "
+            runs[-1] = lt if isinstance(last, str) else [lt, last[1]]
+            first = nxt["r"][0]
+            ft = (first if isinstance(first, str) else first[0]).lstrip()
+            runs += [ft if isinstance(first, str) else [ft, first[1]]] + list(nxt["r"][1:])
+            merged: list = []
+            for r in runs:
+                if merged and isinstance(r, str) and isinstance(merged[-1], str):
+                    merged[-1] += r
+                else:
+                    merged.append(r)
+            out[i - 1 : i + 2] = [{**prev, "r": merged}, mid]
+            continue
+        i += 1
+    return out
+
+
+def garbled(blocks: list[dict], math: bool = False) -> bool:
     text = "".join((r if isinstance(r, str) else r[0]) for b in blocks for r in b["r"])
     if len(text) < 15:
         return True
     odd = len(ODD.findall(text))
-    return odd / max(1, len(text)) > 0.02 or "�" in text
+    if odd / max(1, len(text)) > 0.02 or "�" in text:
+        return True
+    if math:
+        lines = ["".join((r if isinstance(r, str) else r[0]) for r in b["r"]).strip() for b in blocks]
+        pieces = [
+            t
+            for t in lines
+            if not PTS_ONLY.match(t)
+            and (
+                STACK_PIECE.match(t) and ("=" not in t or not re.search(r"\w", t))  # "n n", "5 6", "= −"
+                or re.search(r"[!?.:]\s+\d{1,2}$", t)  # a lone exponent or root index after the sentence
+            )
+        ]
+        if pieces:
+            return True
+        # marking-guide tables: a points cell followed by text from the next column ("2 pont 1 rossz válasz…")
+        if any(re.match(r"\d+(?:-\d+)? pont (?!jár|adható|nem |is |csak |helyett)\S", t) for t in lines):
+            return True
+        # …or a points cell glued to the end of a sentence that continues on the next line
+        for a, b in zip(lines, lines[1:]):
+            if (
+                re.search(r"\S \d+ pont$", a)
+                and not a.startswith("Összesen")
+                and not PTS_ONLY.match(a)
+                and b[:1].islower()
+                and not re.match(r"[a-h]\)", b)
+            ):
+                return True
+        # …or inside a line, between words of two columns ("relatív 2 pont prím", "esetén 1 pont 1458")
+        if any(
+            re.search(r"\w \d+ pont (?!jár|adható|adjunk|kapjon|nem |is |csak |helyett|levon|az? |\()[\w(]", t)
+            or re.match(r"\d+ pont, \w", t)
+            for t in lines
+        ):
+            return True
+        # a lone "= …" line: the other half of a stacked formula
+        if any(re.fullmatch(r"=\s*\S{1,8}", t) for t in lines):
+            return True
+        # a root index left in front of its radicand: "( 3 729000 =)"
+        if any(re.search(r"(?:^|[(=]) ?\d \d{3,}", t) for t in lines):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -1256,7 +1403,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
             print(f"   ! cannot open {src}: {e}", file=sys.stderr)
             continue
         d = Doc(key, src, pdf)
-        d.lines = read_lines(pdf)
+        d.lines = read_lines(pdf, "−" if subject == "mat" else "–")
         find_margins(d)
         docs[key] = d
         dest = pdf_out / f["file"]
@@ -1347,7 +1494,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         items.append({
             "id": tid, "n": "Forrásszöveg", "part": s.part or None, "title": "Forrásszöveg",
             "blocks": blocks, "q": s.rects, "read": True, "w": 1,
-            **({"fig": True} if garbled(blocks) or has_figure(s.doc, s.rects) else {}),
+            **({"fig": True} if garbled(blocks, subject == "mat") or has_figure(s.doc, s.rects) else {}),
         })
 
     for s in task_segs:
@@ -1357,6 +1504,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
         num_re = re.compile(r"^\s*(?:task\s*)?\d{1,2}\s*\.?\s*", re.I)
         blocks = lines_to_blocks(s.lines, right, strip_number=num_re)
         sol_blocks = lines_to_blocks(sol.lines, sol.doc.pdf[sol.head.page].rect.width - sol.doc.left, strip_number=num_re) if sol else []
+        sol_blocks = mend_point_cells(sol_blocks)
         chars = sum(len(r if isinstance(r, str) else r[0]) for b in blocks for r in b["r"])
         pts = count_points(s.lines, sol.lines if sol else [])
         if subject == "mat" and ((level == "kozep" and s.n >= 16) or (level == "emelt" and s.n >= 5)):
@@ -1374,12 +1522,12 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
             "pts": pts,
             "blocks": blocks,
             "q": s.rects,
-            "sol": {"blocks": sol_blocks if not garbled(sol_blocks) else [], "r": sol.rects} if sol else None,
+            "sol": {"blocks": sol_blocks if not garbled(sol_blocks, subject == "mat") else [], "r": sol.rects} if sol else None,
             "w": 1 if chars < 1400 and len(s.rects) <= 1 else (2 if chars < 3500 and len(s.rects) <= 2 else 4),
         }
         if pi in src_ids:
             it["ctx"] = src_ids[pi]
-        if subject == "tort" and sol_blocks and not garbled(sol_blocks):
+        if subject == "tort" and sol_blocks and not garbled(sol_blocks, subject == "mat"):
             hkey = history_key(sol_blocks, blocks)
             if hkey:
                 it["key"] = hkey
@@ -1408,7 +1556,7 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
                 it["sol"] = {"blocks": [], "r": eng_writing}
         if tracks and re.search(r"hallott", s.part or "", re.I):
             it["aud"] = track_for(s.n, tracks)
-        if garbled(blocks) or has_figure(s.doc, s.rects):
+        if garbled(blocks, subject == "mat") or has_figure(s.doc, s.rects):
             it["fig"] = True
         items.append({k: v for k, v in it.items() if v is not None})
 
@@ -1473,6 +1621,20 @@ def build_exam(subject: str, level: str, year: int, session: str, files: list[di
     return meta, {**meta, "items": items}
 
 
+def _no_private_glyphs(o):
+    """Last pass for text read without font names (English answer keys use plain words):
+    their only symbol glyph is the Wingdings tick."""
+    if isinstance(o, str):
+        if not any("\ue000" <= ch <= "\uf8ff" for ch in o):
+            return o
+        return "".join("✓" if ch == "\uf0fc" else "" if "\ue000" <= ch <= "\uf8ff" else ch for ch in o)
+    if isinstance(o, list):
+        return [_no_private_glyphs(x) for x in o]
+    if isinstance(o, dict):
+        return {k: _no_private_glyphs(v) for k, v in o.items()}
+    return o
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", default="data/raw")
@@ -1502,6 +1664,7 @@ def main() -> None:
         if not res:
             continue
         meta, exam = res
+        exam = _no_private_glyphs(exam)
         (out / "exams" / f"{eid}.json").write_text(json.dumps(exam, ensure_ascii=False, separators=(",", ":")))
         index.append(meta)
         nsol = sum(1 for t in exam["items"] if t.get("sol"))

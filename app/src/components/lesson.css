@@ -361,6 +361,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  animation: fade-up 220ms var(--ease-out);
+}
+.ok .fb-icon,
+.part .fb-icon {
+  animation: pop 380ms var(--ease-spring);
+}
+.miss .fb-icon {
+  animation: shake 360ms ease-in-out;
 }
 .feedback b {
   display: block;
@@ -503,11 +511,6 @@
   background: var(--gold);
   color: #fff;
   animation: pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) 200ms both;
-}
-@keyframes pop {
-  from {
-    transform: scale(0.4);
-  }
 }
 
 @media (min-width: 760px) {

@@ -219,6 +219,7 @@
   color: inherit;
   font: inherit;
   line-height: 1.45;
+  transition: border-color 160ms;
 }
 .qa-q {
   display: block;
@@ -235,6 +236,7 @@
   border-color: var(--c, var(--brand));
 }
 .qa.open .qa-a {
+  animation: fade-up 220ms var(--ease-out);
   color: var(--text);
   font-size: inherit;
 }
@@ -242,6 +244,9 @@
   display: grid;
   gap: 12px;
   margin-top: 32px;
+}
+.topic-actions .btn.done .ico {
+  animation: pop 380ms var(--ease-spring);
 }
 .topic-actions .btn.done {
   --b: var(--good-soft);

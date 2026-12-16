@@ -51,7 +51,10 @@ export default function App() {
   useTheme()
   const onboarded = useStore((s) => s.onboarded)
   const [route, setRoute] = useState<Route>(routeFromHash)
-  const [lesson, setLesson] = useState<{ items: LessonItem[]; title: string } | null>(null)
+  const [lesson, setLesson] = useState<{
+    items: LessonItem[]
+    title: string
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const due = useStore((s) => {
     const now = Date.now()
@@ -121,11 +124,13 @@ export default function App() {
           </nav>
           <main className="main">
             <Suspense fallback={<div className="spinner" />}>
-              {route === 'learn' && <Home />}
-              {route === 'study' && <Study />}
-              {route === 'review' && <Review />}
-              {route === 'profile' && <Profile />}
-              {route === 'archive' && <Archive />}
+              <div key={route} className="screen-in">
+                {route === 'learn' && <Home />}
+                {route === 'study' && <Study />}
+                {route === 'review' && <Review />}
+                {route === 'profile' && <Profile />}
+                {route === 'archive' && <Archive />}
+              </div>
             </Suspense>
           </main>
         </div>

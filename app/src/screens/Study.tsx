@@ -119,7 +119,9 @@ function Card({ q, a }: { q: LRun[]; a: LRun[] }) {
       <span className="qa-q">
         <R runs={q} />
       </span>
-      <span className="qa-a">{open ? <R runs={a} /> : 'Koppints a válaszért'}</span>
+      <span className="qa-a" key={open ? 'a' : 'hint'}>
+        {open ? <R runs={a} /> : 'Koppints a válaszért'}
+      </span>
     </button>
   )
 }
@@ -374,7 +376,7 @@ function TopicPage({
   }, [topic.id])
 
   return (
-    <div className="page study topic" style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}>
+    <div className="page study topic screen-in" style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}>
       <header className="head">
         <a className="iconbtn back" href={`#/study/${subject}`} aria-label="Vissza a témákhoz">
           <Icon name="caretLeft" size={22} />

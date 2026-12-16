@@ -68,33 +68,55 @@ export function Review() {
       </header>
 
       <div className="review-hero">
-        {due.length > 0 && <b className="num">{due.length}</b>}
-        <span className={due.length ? '' : 'review-none'}>
-          {due.length ? 'feladat esedékes ma' : 'Ma nincs esedékes ismétlés'}
-        </span>
-        {!due.length && soon > 0 && <small>A következő 2 napban {soon} feladat jön vissza.</small>}
-        <button
-          className="btn block"
-          disabled={!due.length || !!busy}
-          onClick={() => run('due', due.slice(0, 6).map(([id]) => id), 'Ismétlés')}
-        >
-          {busy === 'due' ? 'Betöltés…' : due.length > 6 ? 'Az első 6 indítása' : 'Ismétlés indítása'}
-        </button>
+        {due.length > 0 ? (
+          <>
+            <b className="num">{due.length}</b>
+            <span>feladat esedékes ma</span>
+            <button
+              className="btn block"
+              disabled={!!busy}
+              onClick={() =>
+                run(
+                  'due',
+                  due.slice(0, 6).map(([id]) => id),
+                  'Ismétlés',
+                )
+              }
+            >
+              {busy === 'due' ? 'Betöltés…' : due.length > 6 ? 'Az első 6 indítása' : 'Ismétlés indítása'}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="review-none">Ma nincs esedékes ismétlés</span>
+            <small>
+              {soon > 0
+                ? `A következő 2 napban ${soon} feladat jön vissza.`
+                : 'Ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban.'}
+            </small>
+          </>
+        )}
       </div>
 
       <h2 className="section">Gyakorlás</h2>
       <div className="list">
-        <button
-          className="row"
-          disabled={!weak.length || !!busy}
-          onClick={() => run('weak', shuffle(weak.map(([id]) => id)).slice(0, 5), 'Gyenge pontok')}
-        >
-          <span className="grow">
-            <b>Gyenge pontok</b>
-            <small>{weak.length ? `${weak.length} feladat 50% alatti legjobb eredménnyel` : 'Még nincs ilyen feladat'}</small>
-          </span>
-          {busy === 'weak' ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
-        </button>
+        {weak.length > 0 && (
+          <button
+            className="row"
+            disabled={!!busy}
+            onClick={() => run('weak', shuffle(weak.map(([id]) => id)).slice(0, 5), 'Gyenge pontok')}
+          >
+            <span className="grow">
+              <b>Gyenge pontok</b>
+              <small>{weak.length} feladat 50% alatti legjobb eredménnyel</small>
+            </span>
+            {busy === 'weak' ? (
+              <span className="spinner small" />
+            ) : (
+              <Icon name="caretRight" size={16} className="faint" />
+            )}
+          </button>
+        )}
         {plan.map((p) => (
           <button
             key={p.subject}
@@ -117,14 +139,14 @@ export function Review() {
               </b>
               <small>Új feladatok, vegyesen</small>
             </span>
-            {busy === p.subject ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
+            {busy === p.subject ? (
+              <span className="spinner small" />
+            ) : (
+              <Icon name="caretRight" size={16} className="faint" />
+            )}
           </button>
         ))}
       </div>
-
-      <p className="about">
-        Ütemezés: ami nem sikerült, másnap visszajön; ami jól ment, egyre ritkábban (2, 4, 10 nap…).
-      </p>
     </div>
   )
 }

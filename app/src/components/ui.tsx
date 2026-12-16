@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Icon } from '../icons'
-import { levelOf, liveStreak, useStore } from '../store'
+import { dayKey, liveStreak, useStore } from '../store'
 import type { Block, Run } from '../types'
 
 export function LogoMark({ size = 30 }: { size?: number }) {
@@ -36,18 +36,37 @@ export function Bar({ value, color, label }: { value: number; color?: string; la
   )
 }
 
-/** Streak and level, shown in page headers. */
+/** Streak and today's goal, shown in page headers. */
 export function Stats() {
   const streak = useStore((s) => liveStreak(s))
-  const level = useStore((s) => levelOf(s.xp).level)
+  const today = useStore((s) => s.days[dayKey()] ?? 0)
+  const goal = useStore((s) => s.goal)
+  const frac = Math.min(1, today / goal)
+  const C = 2 * Math.PI * 11
   return (
     <>
       <span className={`stat-pill flame${streak ? '' : ' off'}`} title={`${streak} napos sorozat`}>
         <Icon name="fire" size={18} />
         {streak}
       </span>
-      <span className="level-chip" title={`${level}. szint`}>
-        {level}
+      <span
+        className={`stat-pill goal-pill${frac >= 1 ? ' hit' : ''}`}
+        title={`Mai cél: ${today} / ${goal} XP`}
+        aria-label={`Mai cél: ${today} / ${goal} XP`}
+      >
+        <svg viewBox="0 0 28 28" width="18" height="18" aria-hidden="true">
+          <circle cx="14" cy="14" r="11" />
+          <circle
+            cx="14"
+            cy="14"
+            r="11"
+            className="goal-fill"
+            style={{ strokeDasharray: C, strokeDashoffset: C * (1 - frac) }}
+          />
+        </svg>
+        <span className="num">
+          {today}/{goal}
+        </span>
       </span>
     </>
   )

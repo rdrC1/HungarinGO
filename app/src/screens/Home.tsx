@@ -9,7 +9,7 @@ import {
   type CourseTrack,
   type PlannedLesson,
 } from '../course'
-import { dayKey, levelOf, setState, useStore } from '../store'
+import { levelOf, setState, useStore } from '../store'
 import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
@@ -34,30 +34,11 @@ function Greeting() {
       <div className="grow">
         <h1>{name ? `Szia, ${name}!` : 'Tanulás'}</h1>
         {days !== null && (
-          <p className="muted">
-            {days === 0 ? 'Ma kezdődnek az írásbelik' : `${days} nap a májusi írásbelikig`}
-          </p>
+          <p className="muted">{days === 0 ? 'Ma kezdődnek az írásbelik' : `${days} nap az írásbeliig`}</p>
         )}
       </div>
       <Stats />
     </header>
-  )
-}
-
-function DailyGoal() {
-  const today = useStore((s) => s.days[dayKey()] ?? 0)
-  const goal = useStore((s) => s.goal)
-  const reached = today >= goal
-  return (
-    <div className="goal">
-      <div className="goal-top">
-        <b>{reached ? 'Mai cél teljesítve' : 'Mai cél'}</b>
-        <span className="num">
-          {today} / {goal} XP
-        </span>
-      </div>
-      <Bar value={today / goal} color="var(--gold)" label="Mai cél" />
-    </div>
   )
 }
 
@@ -113,73 +94,71 @@ export function Home() {
       box.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' })
   }, [current?.subject])
 
-  const open = (track: CourseTrack, i: number) =>
-    start(track.lessons[i].ids, `${track.title} · ${i + 1}. lecke`)
+  const open = (track: CourseTrack, i: number) => start(track.lessons[i].ids, `${track.title} · ${i + 1}. lecke`)
 
   return (
     <div className="page home" style={{ '--c': subj?.color } as React.CSSProperties}>
       <Greeting />
       <aside className="home-side">
-        <DailyGoal />
         <SideCards />
       </aside>
 
       <div className="home-main">
-      {plan.length > 1 && (
-        <div className="subject-tabs" role="tablist" aria-label="Tantárgy" ref={tabsRef}>
-          {plan.map((p) => (
-            <button
-              key={p.subject}
-              role="tab"
-              aria-selected={p.subject === current?.subject}
-              style={{ '--c': SUBJECTS[p.subject].color } as React.CSSProperties}
-              onClick={() => setState({ current: p.subject })}
-            >
-              <span className="subject-mark" />
-              {SUBJECTS[p.subject].short}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {!current && (
-        <div className="empty">
-          Nincs kiválasztott tantárgy. <a href="#/profile">Beállítás a Profilban</a>
-        </div>
-      )}
-      {error && <div className="empty">Nem sikerült betölteni a feladatokat. Ellenőrizd az internetkapcsolatot.</div>}
-      {current && !course && !error && <div className="spinner" />}
-
-      {course && current && (
-        <>
-          {next ? (
-            <section className="next">
-              <div className="next-label">
+        {plan.length > 1 && (
+          <div className="subject-tabs" role="tablist" aria-label="Tantárgy" ref={tabsRef}>
+            {plan.map((p) => (
+              <button
+                key={p.subject}
+                role="tab"
+                aria-selected={p.subject === current?.subject}
+                style={{ '--c': SUBJECTS[p.subject].color } as React.CSSProperties}
+                onClick={() => setState({ current: p.subject })}
+              >
                 <span className="subject-mark" />
-                {subj!.short} {LEVEL_SHORT[current.level]} · {next.track.title}
-              </div>
-              <h2>{next.index + 1}. lecke</h2>
-              {next.lesson.topics.length > 0 && <p className="next-topic">{lessonMeta(next.lesson)}</p>}
-              <p className="muted">{lessonFacts(next.lesson)}</p>
-              <button className="btn block" onClick={() => open(next.track, next.index)}>
-                {lessonStarted(next.lesson, tasks) ? 'Folytatás' : 'Indítás'}
+                {SUBJECTS[p.subject].short}
               </button>
-            </section>
-          ) : (
-            <section className="next">
-              <h2>Minden lecke kész</h2>
-              <p className="muted">
-                Ebből a tárgyból az összes feladatot megoldottad. Az Ismétlés fülön a gyengébb feladatokat
-                gyakorolhatod újra.
-              </p>
-            </section>
-          )}
+            ))}
+          </div>
+        )}
 
-          {course.tracks.map((t, k) => (
-            <Track key={`${course.subject}-${course.level}-${t.id}`} track={t} index={k} onOpen={open} />
-          ))}
-        </>
-      )}
+        {!current && (
+          <div className="empty">
+            Nincs kiválasztott tantárgy. <a href="#/profile">Beállítás a Profilban</a>
+          </div>
+        )}
+        {error && <div className="empty">Nem sikerült betölteni a feladatokat. Ellenőrizd az internetkapcsolatot.</div>}
+        {current && !course && !error && <div className="spinner" />}
+
+        {course && current && (
+          <>
+            {next ? (
+              <section className="next">
+                <div className="next-label">
+                  <span className="subject-mark" />
+                  {subj!.short} {LEVEL_SHORT[current.level]} · {next.track.title}
+                </div>
+                <h2>{next.index + 1}. lecke</h2>
+                {next.lesson.topics.length > 0 && <p className="next-topic">{lessonMeta(next.lesson)}</p>}
+                <p className="muted">{lessonFacts(next.lesson)}</p>
+                <button className="btn block" onClick={() => open(next.track, next.index)}>
+                  {lessonStarted(next.lesson, tasks) ? 'Folytatás' : 'Indítás'}
+                </button>
+              </section>
+            ) : (
+              <section className="next">
+                <h2>Minden lecke kész</h2>
+                <p className="muted">
+                  Ebből a tárgyból az összes feladatot megoldottad. Az Ismétlés fülön a gyengébb feladatokat
+                  gyakorolhatod újra.
+                </p>
+              </section>
+            )}
+
+            {course.tracks.map((t, k) => (
+              <Track key={`${course.subject}-${course.level}-${t.id}`} track={t} index={k} onOpen={open} />
+            ))}
+          </>
+        )}
       </div>
     </div>
   )
@@ -197,7 +176,7 @@ function Track({
   const tasks = useStore((s) => s.tasks)
   const { done, cur, total } = trackState(track, tasks)
   const [showDone, setShowDone] = useState(false)
-  const [ahead, setAhead] = useState(3)
+  const [ahead, setAhead] = useState(2)
   const from = cur < 0 ? total : cur
   // finished lessons (collapsed) · current · a few upcoming
   const visible = track.lessons
@@ -240,7 +219,7 @@ function Track({
                   <b>{i + 1}. lecke</b>
                   <small>{lessonMeta(l)}</small>
                 </span>
-                {isCur ? <span className="node-go">Indítás</span> : <Icon name="caretRight" size={16} className="faint" />}
+                <Icon name="caretRight" size={16} className="faint" />
               </button>
             </li>
           )

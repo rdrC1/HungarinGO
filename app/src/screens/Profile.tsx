@@ -32,12 +32,15 @@ export default function Profile() {
   const lvl = levelOf(s.xp)
   const done = Object.values(s.tasks)
   const acc = done.length ? Math.round((done.reduce((a, p) => a + p.s, 0) / done.length) * 100) : 0
-  const activeDays = Object.values(s.days).filter((x) => x > 0).length
 
   const week = Array.from({ length: 7 }, (_, k) => {
     const d = new Date()
     d.setDate(d.getDate() - (6 - k))
-    return { label: DAYS[d.getDay()], xp: s.days[dayKey(d)] ?? 0, today: k === 6 }
+    return {
+      label: DAYS[d.getDay()],
+      xp: s.days[dayKey(d)] ?? 0,
+      today: k === 6,
+    }
   })
   const max = Math.max(s.goal, ...week.map((w) => w.xp))
   const thisYear = new Date().getMonth() >= 5 ? new Date().getFullYear() + 1 : new Date().getFullYear()
@@ -83,7 +86,9 @@ export default function Profile() {
         </div>
       </div>
 
-      <h2 className="section">Ez a hét</h2>
+      <h2 className="section">
+        Ez a hét <small className="faint">· napi cél: {s.goal} XP</small>
+      </h2>
       <div className="week" aria-label="XP az elmúlt 7 napban">
         {week.map((w, k) => (
           <div key={k} className={`wk${w.today ? ' today' : ''}${w.xp >= s.goal ? ' hit' : ''}`}>
@@ -96,9 +101,6 @@ export default function Profile() {
         ))}
         <div className="wk-goal" style={{ bottom: `calc(34px + ${(s.goal / max) * 120}px)` }} />
       </div>
-      <p className="about" style={{ marginTop: 8 }}>
-        Szaggatott vonal: napi cél ({s.goal} XP). Eddig {activeDays} napon gyakoroltál.
-      </p>
 
       {plan.length > 0 && (
         <>
@@ -107,186 +109,217 @@ export default function Profile() {
             {plan.map((p) => (
               <SubjectProgress key={p.subject} subject={p.subject} level={p.level} />
             ))}
+            <a className="row" href="#/archive">
+              <span className="grow">
+                <b>Eredeti feladatlapok és útmutatók</b>
+                <small>Mind a 160 feladatsor PDF-ben, hanganyagokkal</small>
+              </span>
+              <Icon name="caretRight" size={16} className="faint" />
+            </a>
           </div>
         </>
       )}
 
-      <h2 className="section">Feladatsorok</h2>
-      <div className="list">
-        <a className="row" href="#/archive">
+      <details className="fold">
+        <summary>
           <span className="grow">
-            <b>Eredeti feladatlapok és útmutatók</b>
-            <small>Mind a 160 feladatsor PDF-ben, évek szerint, hanganyagokkal</small>
+            <b>Tanulási terv</b>
+            <small>Tárgyak, szintek, vizsgaév, napi cél, megjelenés</small>
           </span>
-          <Icon name="caretRight" size={16} className="faint" />
-        </a>
-      </div>
-
-      <h2 className="section">Tanulási terv</h2>
-      <div className="list">
-        <label className="row">
-          <span className="grow">
-            <b>Név</b>
-          </span>
-          <input
-            className="inline-input"
-            value={s.name}
-            maxLength={30}
-            placeholder="Keresztnév"
-            onChange={(e) => setState({ name: e.target.value })}
-          />
-        </label>
-        {SUBJECT_ORDER.map((id) => (
-          <div key={id} className="row stack">
-            <b>{SUBJECTS[id].name}</b>
-            <div className="seg">
-              {(['kozep', 'emelt'] as Level[]).map((l) => (
+          <Icon name="caretDown" size={16} className="faint" />
+        </summary>
+        <div className="list">
+          <label className="row">
+            <span className="grow">
+              <b>Név</b>
+            </span>
+            <input
+              className="inline-input"
+              value={s.name}
+              maxLength={30}
+              placeholder="Keresztnév"
+              onChange={(e) => setState({ name: e.target.value })}
+            />
+          </label>
+          {SUBJECT_ORDER.map((id) => (
+            <div key={id} className="row stack">
+              <b>{SUBJECTS[id].name}</b>
+              <div className="seg">
+                {(['kozep', 'emelt'] as Level[]).map((l) => (
+                  <button
+                    key={l}
+                    aria-pressed={s.plan[id] === l}
+                    onClick={() =>
+                      setState({
+                        plan: { ...s.plan, [id]: l },
+                        current: s.plan[s.current] ? s.current : id,
+                      })
+                    }
+                  >
+                    {LEVELS[l]}
+                  </button>
+                ))}
                 <button
-                  key={l}
-                  aria-pressed={s.plan[id] === l}
-                  onClick={() => setState({ plan: { ...s.plan, [id]: l }, current: s.plan[s.current] ? s.current : id })}
+                  aria-pressed={!s.plan[id]}
+                  disabled={plan.length === 1 && !!s.plan[id]}
+                  onClick={() => {
+                    const next = { ...s.plan }
+                    delete next[id]
+                    setState({ plan: next })
+                  }}
                 >
-                  {LEVELS[l]}
+                  Kihagyom
+                </button>
+              </div>
+            </div>
+          ))}
+          <label className="row">
+            <span className="grow">
+              <b>Érettségi</b>
+            </span>
+            <select
+              className="inline-select"
+              value={s.examYear}
+              onChange={(e) => setState({ examYear: +e.target.value })}
+            >
+              {[thisYear, thisYear + 1, thisYear + 2].map((y) => (
+                <option key={y} value={y}>
+                  {y}. május
+                </option>
+              ))}
+              <option value={0}>Nincs konkrét időpont</option>
+            </select>
+          </label>
+          <div className="row stack">
+            <b>Feladatok sorrendje</b>
+            <div className="seg">
+              {(
+                [
+                  ['kezdo', 'Könnyű előbb'],
+                  ['atlag', 'Vegyes'],
+                  ['eros', 'Nehéz előbb'],
+                ] as [Skill, string][]
+              ).map(([v, l]) => (
+                <button key={v} aria-pressed={s.skill === v} onClick={() => setState({ skill: v })}>
+                  {l}
                 </button>
               ))}
-              <button
-                aria-pressed={!s.plan[id]}
-                disabled={plan.length === 1 && !!s.plan[id]}
-                onClick={() => {
-                  const next = { ...s.plan }
-                  delete next[id]
-                  setState({ plan: next })
-                }}
-              >
-                Kihagyom
-              </button>
             </div>
           </div>
-        ))}
-        <label className="row">
-          <span className="grow">
-            <b>Érettségi</b>
-          </span>
-          <select className="inline-select" value={s.examYear} onChange={(e) => setState({ examYear: +e.target.value })}>
-            {[thisYear, thisYear + 1, thisYear + 2].map((y) => (
-              <option key={y} value={y}>
-                {y}. május
-              </option>
-            ))}
-            <option value={0}>Nincs konkrét időpont</option>
-          </select>
-        </label>
-        <div className="row stack">
-          <b>Feladatok sorrendje</b>
-          <div className="seg">
-            {(
-              [
-                ['kezdo', 'Könnyű előbb'],
-                ['atlag', 'Vegyes'],
-                ['eros', 'Nehéz előbb'],
-              ] as [Skill, string][]
-            ).map(([v, l]) => (
-              <button key={v} aria-pressed={s.skill === v} onClick={() => setState({ skill: v })}>
-                {l}
-              </button>
-            ))}
+          <div className="row stack">
+            <b>Napi cél</b>
+            <div className="seg">
+              {[20, 50, 100, 150].map((g) => (
+                <button key={g} aria-pressed={s.goal === g} onClick={() => setState({ goal: g })}>
+                  {g} XP
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="row stack">
+            <b>Megjelenés</b>
+            <div className="seg">
+              {(
+                [
+                  ['system', 'Rendszer'],
+                  ['light', 'Világos'],
+                  ['dark', 'Sötét'],
+                ] as const
+              ).map(([v, l]) => (
+                <button key={v} aria-pressed={s.theme === v} onClick={() => setState({ theme: v })}>
+                  {l}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="row stack">
-          <b>Napi cél</b>
-          <div className="seg">
-            {[20, 50, 100, 150].map((g) => (
-              <button key={g} aria-pressed={s.goal === g} onClick={() => setState({ goal: g })}>
-                {g} XP
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="row stack">
-          <b>Megjelenés</b>
-          <div className="seg">
-            {(
-              [
-                ['system', 'Rendszer'],
-                ['light', 'Világos'],
-                ['dark', 'Sötét'],
-              ] as const
-            ).map(([v, l]) => (
-              <button key={v} aria-pressed={s.theme === v} onClick={() => setState({ theme: v })}>
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      </details>
 
-      <h2 className="section">Offline használat</h2>
-      <div className="list">
-        {!install.standalone && (
-          <button className="row" onClick={() => setInstallOpen(true)}>
-            <span className="grow">
-              <b>Telepítés alkalmazásként</b>
-              <small>Saját ikon, teljes képernyő, internet nélkül is indul</small>
-            </span>
-            <Icon name="download" size={20} className="faint" />
-          </button>
-        )}
-        {plan.map((p) => (
-          <OfflineRow key={p.subject} subject={p.subject} level={p.level} />
-        ))}
-      </div>
+      <details className="fold">
+        <summary>
+          <span className="grow">
+            <b>Offline használat</b>
+            <small>Telepítés és letöltés internet nélküli használatra</small>
+          </span>
+          <Icon name="caretDown" size={16} className="faint" />
+        </summary>
+        <div className="list">
+          {!install.standalone && (
+            <button className="row" onClick={() => setInstallOpen(true)}>
+              <span className="grow">
+                <b>Telepítés alkalmazásként</b>
+                <small>Saját ikon, teljes képernyő, internet nélkül is indul</small>
+              </span>
+              <Icon name="download" size={20} className="faint" />
+            </button>
+          )}
+          {plan.map((p) => (
+            <OfflineRow key={p.subject} subject={p.subject} level={p.level} />
+          ))}
+        </div>
+      </details>
 
-      <h2 className="section">Mentés</h2>
-      <div className="list">
-        <button
-          className="row"
-          onClick={() => {
-            const blob = new Blob([exportProgress()], { type: 'application/json' })
-            const a = document.createElement('a')
-            a.href = URL.createObjectURL(blob)
-            a.download = `hungaringo-${dayKey()}.json`
-            a.click()
-            setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-          }}
-        >
+      <details className="fold">
+        <summary>
           <span className="grow">
-            <b>Mentés fájlba</b>
-            <small>Másik eszközön a „Van mentésem” gombbal töltheted be</small>
+            <b>Mentés</b>
+            <small>Mentés fájlba, betöltés, törlés</small>
           </span>
-        </button>
-        <label className="row">
-          <span className="grow">
-            <b>Mentés betöltése</b>
-          </span>
-          <input
-            type="file"
-            accept="application/json"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0]
-              if (!f) return
-              try {
-                importProgress(await f.text())
-                alert('Mentés betöltve.')
-              } catch (err) {
-                alert(`Hiba: ${(err as Error).message}`)
-              }
+          <Icon name="caretDown" size={16} className="faint" />
+        </summary>
+        <div className="list">
+          <button
+            className="row"
+            onClick={() => {
+              const blob = new Blob([exportProgress()], {
+                type: 'application/json',
+              })
+              const a = document.createElement('a')
+              a.href = URL.createObjectURL(blob)
+              a.download = `hungaringo-${dayKey()}.json`
+              a.click()
+              setTimeout(() => URL.revokeObjectURL(a.href), 1000)
             }}
-          />
-        </label>
-        <button
-          className="row danger"
-          onClick={() => confirm('Biztosan törlöd az összes haladást és a beállításokat?') && resetAll()}
-        >
-          <span className="grow">
-            <b>Minden adat törlése</b>
-          </span>
-        </button>
-      </div>
+          >
+            <span className="grow">
+              <b>Mentés fájlba</b>
+              <small>Másik eszközön a „Van mentésem” gombbal töltheted be</small>
+            </span>
+          </button>
+          <label className="row">
+            <span className="grow">
+              <b>Mentés betöltése</b>
+            </span>
+            <input
+              type="file"
+              accept="application/json"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                if (!f) return
+                try {
+                  importProgress(await f.text())
+                  alert('Mentés betöltve.')
+                } catch (err) {
+                  alert(`Hiba: ${(err as Error).message}`)
+                }
+              }}
+            />
+          </label>
+          <button
+            className="row danger"
+            onClick={() => confirm('Biztosan törlöd az összes haladást és a beállításokat?') && resetAll()}
+          >
+            <span className="grow">
+              <b>Minden adat törlése</b>
+            </span>
+          </button>
+        </div>
+      </details>
 
       <p className="about">
-        A HungarinGO nem hivatalos, nem kereskedelmi tanulóalkalmazás. A feladatsorok és a javítási-értékelési
-        útmutatók az Oktatási Hivatal nyilvános dokumentumai (
+        A HungarinGO nem hivatalos, nem kereskedelmi tanulóalkalmazás. A feladatsorok és a javítási-értékelési útmutatók
+        az Oktatási Hivatal nyilvános dokumentumai (
         <a href="https://www.oktatas.hu/kozneveles/erettsegi/feladatsorok" target="_blank" rel="noreferrer">
           oktatas.hu
         </a>

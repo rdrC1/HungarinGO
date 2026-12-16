@@ -10,13 +10,6 @@
   min-width: 0;
 }
 
-/* daily goal */
-.goal {
-  padding: 14px 16px 16px;
-  border-radius: var(--r);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
 .goal-top {
   display: flex;
   justify-content: space-between;
@@ -34,7 +27,7 @@
   position: relative;
   display: flex;
   gap: 8px;
-  margin: 18px -16px 0;
+  margin: 4px -16px 0;
   padding: 2px 16px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -215,14 +208,6 @@
 .todo .node b {
   color: var(--text-2);
 }
-.node-go {
-  padding: 7px 12px;
-  border-radius: 10px;
-  background: var(--brand);
-  color: var(--on-brand);
-  font-weight: 750;
-  font-size: 14px;
-}
 .path-fold button {
   display: inline-flex;
   align-items: center;
@@ -235,11 +220,17 @@
   font-weight: 650;
   font-size: 14.5px;
 }
+.path-fold .ico {
+  transition: transform 200ms var(--ease-out);
+}
 .path-fold .flip {
   transform: rotate(180deg);
 }
+.path > li {
+  animation: fade-up 220ms var(--ease-out) backwards;
+}
 
-/* side column: daily goal on phones, goal + level + review beside the path on wide screens */
+/* side column: level + review beside the path on wide screens */
 .side-extra {
   display: none;
 }
