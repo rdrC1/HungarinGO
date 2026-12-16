@@ -31,13 +31,13 @@ fogalmazások és esszék kimaradtak, mert ezeket nem lehet megbízhatóan gépi
 
 A tananyag a 2024-es vizsgakövetelményeket követi: matekból 32, történelemből 47, magyarból 59, angolból 25
 téma. Rövid vázlatok, táblázatok és képletek, a végén önellenőrző kártyák. Az emelt szintű részek csak emelt
-szinten jelennek meg. A témánkénti gyakorlás külön számolódik: nem lépteti a Gyakorlás fül útvonalát, és nem
-kerül az ismétlésbe.
+szinten jelennek meg. A témánkénti gyakorlás külön számolódik, nem lépteti a Gyakorlás fül útvonalát.
 
-A Gyakorlás fül leckéinél az ismétlés SM-2 ütemezéssel működik: ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban. Van még XP,
-napi cél és sorozat. Az angol hanganyag a hivatalos szerverről streamel, és zárolt képernyőn is vezérelhető.
-Tárgyanként minden letölthető offline használatra. Fiók nincs, a haladás a készüléken marad, és JSON-fájlba
-menthető.
+Az Ismétlés fül a tananyagra épül, és mindig elérhető. Ide jönnek vissza a témáknál gyakorolt feladatok, SM-2
+ütemezéssel: ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban. Vegyes feladatsort is kérhetsz a már
+megtanult témákból, és az itt adott válaszok is a témájukhoz számítanak. Van még XP, napi cél és sorozat. Az
+angol hanganyag a hivatalos szerverről streamel, és zárolt képernyőn is vezérelhető. Tárgyanként minden
+letölthető offline használatra. Fiók nincs, a haladás a készüléken marad, és JSON-fájlba menthető.
 
 ## Felépítés
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { F_READ, LEVEL_SHORT, SUBJECTS, examIdOf, loadCatalog } from '../data'
-import { useStore } from '../store'
+import { LEVEL_SHORT, SUBJECTS, examIdOf, loadCatalog } from '../data'
+import { useStore, type Drill } from '../store'
 import { Icon } from '../icons'
 import { Stats } from '../components/ui'
 import { useStartLesson } from '../App'
-import { useGate } from '../learn'
+import { pickTasks, topicKey, topicPool, topicsFor, useNotes } from '../learn'
 import { usePlan } from './hooks'
 import type { Level, SubjectId } from '../types'
 
@@ -33,32 +33,26 @@ async function withContext(ids: string[]) {
   return out
 }
 
+/** Ismétlés works from the study notes: tasks practised in topics come back here, and answers count for their topic. */
 export function Review() {
-  const tasks = useStore((s) => s.tasks)
+  const drill = useStore((s) => s.drill)
   const plan = usePlan()
   const start = useStartLesson()
   const [busy, setBusy] = useState<string | null>(null)
   const now = Date.now()
-  const due = Object.entries(tasks)
-    .filter(([, p]) => p.due <= now)
-    .sort((a, b) => a[1].s - b[1].s)
-  const weak = Object.entries(tasks).filter(([, p]) => p.b < 0.5)
-  const soon = Object.values(tasks).filter((p) => p.due > now && p.due - now < 86400000 * 2).length
+  const all = Object.entries(drill)
+  const due = all.filter(([, p]) => p.due <= now).sort((a, b) => a[1].s - b[1].s)
+  const weak = all.filter(([, p]) => p.b < 0.5)
+  const soon = all.filter(([, p]) => p.due > now && p.due - now < 86400000 * 2).length
 
-  const run = async (key: string, ids: string[], title: string) => {
+  const run = async (key: string, items: [string, Drill][], title: string) => {
     setBusy(key)
     try {
-      await start(await withContext(ids), title)
+      const topics = Object.fromEntries(items.map(([id, p]) => [id, p.k]))
+      await start(await withContext(items.map(([id]) => id)), title, topics)
     } finally {
       setBusy(null)
     }
-  }
-
-  const mixed = async (subject: SubjectId, level: Level) => {
-    const cat = await loadCatalog(subject, level)
-    const pool = cat.tasks.filter((r) => !(r[5] & F_READ) && !r[6]).map((r) => r[0])
-    const fresh = pool.filter((id) => !tasks[id])
-    return shuffle(fresh.length >= 4 ? fresh : pool).slice(0, subject === 'mat' ? 3 : 2)
   }
 
   return (
@@ -73,17 +67,7 @@ export function Review() {
           <>
             <b className="num">{due.length}</b>
             <span>feladat esedékes ma</span>
-            <button
-              className="btn block"
-              disabled={!!busy}
-              onClick={() =>
-                run(
-                  'due',
-                  due.slice(0, 6).map(([id]) => id),
-                  'Ismétlés',
-                )
-              }
-            >
+            <button className="btn block" disabled={!!busy} onClick={() => run('due', due.slice(0, 6), 'Ismétlés')}>
               {busy === 'due' ? 'Betöltés…' : due.length > 6 ? 'Az első 6 indítása' : 'Ismétlés indítása'}
             </button>
           </>
@@ -93,19 +77,21 @@ export function Review() {
             <small>
               {soon > 0
                 ? `A következő 2 napban ${soon} feladat jön vissza.`
-                : 'Ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban.'}
+                : all.length
+                  ? 'Ami nem ment, másnap visszajön, ami jól ment, egyre ritkábban.'
+                  : 'Amit a tananyag témáinál gyakorolsz, itt jön vissza: ami nem ment, másnap, ami jól ment, egyre ritkábban.'}
             </small>
           </>
         )}
       </div>
 
-      <h2 className="section">Gyakorlás</h2>
+      <h2 className="section">A tananyagból</h2>
       <div className="list">
         {weak.length > 0 && (
           <button
             className="row"
             disabled={!!busy}
-            onClick={() => run('weak', shuffle(weak.map(([id]) => id)).slice(0, 5), 'Gyenge pontok')}
+            onClick={() => run('weak', shuffle(weak).slice(0, 5), 'Gyenge pontok')}
           >
             <span className="grow">
               <b>Gyenge pontok</b>
@@ -119,64 +105,63 @@ export function Review() {
           </button>
         )}
         {plan.map((p) => (
-          <MixedRow
-            key={p.subject}
-            subject={p.subject}
-            level={p.level}
-            busy={busy}
-            onStart={async () => {
-              setBusy(p.subject)
-              try {
-                await start(await mixed(p.subject, p.level), `Vegyes · ${SUBJECTS[p.subject].short}`)
-              } finally {
-                setBusy(null)
-              }
-            }}
-          />
+          <MixedRow key={p.subject} subject={p.subject} level={p.level} busy={busy} setBusy={setBusy} />
         ))}
       </div>
     </div>
   )
 }
 
-/** New mixed tasks for a subject; like the course, it opens once the subject's notes are learned. */
+/** New tasks from the topics already learned in a subject (from all of its topics while none is). */
 function MixedRow({
   subject,
   level,
   busy,
-  onStart,
+  setBusy,
 }: {
   subject: SubjectId
   level: Level
   busy: string | null
-  onStart: () => void
+  setBusy: (b: string | null) => void
 }) {
-  const gate = useGate(subject, level)
-  const style = { '--c': SUBJECTS[subject].color } as React.CSSProperties
-  const name = `Vegyes · ${SUBJECTS[subject].short} ${LEVEL_SHORT[level]}`
-  if (!gate.open)
-    return (
-      <a
-        className="row locked-row"
-        href={gate.next ? `#/study/${subject}/${gate.next.id}` : `#/study/${subject}`}
-        style={style}
-      >
-        <Icon name="lock" size={18} className="faint" />
-        <span className="grow">
-          <b>{name}</b>
-          <small>
-            {gate.ready ? `A tananyag után nyílik meg · ${gate.done}/${gate.total} téma` : 'A tananyag után nyílik meg'}
-          </small>
-        </span>
-        <Icon name="caretRight" size={16} className="faint" />
-      </a>
-    )
+  const { notes } = useNotes(subject)
+  const learned = useStore((s) => s.learned)
+  const drill = useStore((s) => s.drill)
+  const start = useStartLesson()
+  const topics = notes ? topicsFor(notes, level) : []
+  const got = topics.filter((t) => learned[topicKey(subject, t.id)])
+  const from = got.length ? got : topics
+  const entries = from.flatMap((t) => topicPool(t, level).map((e): [string, string] => [e, topicKey(subject, t.id)]))
+
+  const go = async () => {
+    const { ids, topics: map } = pickTasks(entries, (id) => !!drill[id], 4)
+    setBusy(subject)
+    try {
+      await start(ids, `Vegyes · ${SUBJECTS[subject].short}`, map)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
-    <button className="row" disabled={!!busy} onClick={onStart} style={style}>
+    <button
+      className="row"
+      disabled={!!busy || !entries.length}
+      onClick={go}
+      style={{ '--c': SUBJECTS[subject].color } as React.CSSProperties}
+    >
       <span className="subject-mark" />
       <span className="grow">
-        <b>{name}</b>
-        <small>Új feladatok, vegyesen</small>
+        <b>
+          Vegyes · {SUBJECTS[subject].short} {LEVEL_SHORT[level]}
+        </b>
+        <small>
+          {!notes
+            ? 'Betöltés…'
+            : got.length
+              ? `Feladatok ${got.length} megtanult témából`
+              : 'Még nincs megtanult téma: feladatok az egész tananyagból'}
+        </small>
       </span>
       {busy === subject ? <span className="spinner small" /> : <Icon name="caretRight" size={16} className="faint" />}
     </button>

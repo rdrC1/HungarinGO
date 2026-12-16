@@ -5,6 +5,7 @@ import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
 import {
+  pickTasks,
   topicKey,
   topicPool,
   topicsFor,
@@ -257,7 +258,7 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
           <>
             <p className="study-unlock">
               {samePlan || !next
-                ? 'Minden témát megtanultál. Megnyílt a gyakorlás: leckék valódi érettségi feladatokból, ismétléssel.'
+                ? 'Minden témát megtanultál. Megnyílt a gyakorlás: leckék valódi érettségi feladatokból.'
                 : `A ${LEVELS[planLevel].toLowerCase()} tananyag kész, a gyakorlás nyitva.`}
             </p>
             <button className={`btn block${next ? ' secondary' : ''} study-next`} onClick={openPractice}>
@@ -328,23 +329,6 @@ function TopicList({ subject, level, notes }: { subject: SubjectId; level: Level
 }
 
 const NONE: Record<string, number> = {}
-
-function pickPractice(t: Topic, level: Level, tried: Record<string, number>, n = 4) {
-  const pool = topicPool(t, level)
-  const fresh = pool.filter((e) => tried[e.split('@')[0]] === undefined)
-  const src = [...(fresh.length >= n ? fresh : pool)]
-  for (let i = src.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[src[i], src[j]] = [src[j], src[i]]
-  }
-  const ids: string[] = []
-  for (const e of src.slice(0, n)) {
-    const [id, ctx] = e.split('@')
-    if (ctx && !ids.includes(ctx)) ids.push(ctx)
-    ids.push(id)
-  }
-  return ids
-}
 
 function TopicPage({
   subject,
@@ -420,7 +404,13 @@ function TopicPage({
         {pool.length > 0 && (
           <button
             className="btn block secondary"
-            onClick={() => start(pickPractice(topic, level, tried), `Gyakorlás: ${topic.title}`, key)}
+            onClick={() => {
+              const { ids, topics } = pickTasks(
+                pool.map((e) => [e, key]),
+                (id) => tried[id] !== undefined,
+              )
+              start(ids, `Gyakorlás: ${topic.title}`, topics)
+            }}
           >
             Gyakorold érettségi feladatokon
             <small>

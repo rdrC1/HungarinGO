@@ -40,7 +40,7 @@ function Locked({ subject, level }: { subject: SubjectId; level: Level }) {
       <h2>Előbb a tananyag</h2>
       <p className="muted">
         A gyakorlás leckéi a teljes {LEVELS[level].toLowerCase()} tananyagra épülnek. Ha minden témát megtanultál, itt
-        megnyílnak a valódi érettségi feladatok, ismétléssel együtt.
+        megnyílnak a valódi érettségi feladatok.
       </p>
       <div className="locked-progress">
         <Bar value={gate.total ? gate.done / gate.total : 0} color="var(--c)" label="Megtanult témák" />
@@ -74,7 +74,7 @@ function SideCards() {
   const due = useStore((s) => {
     const now = Date.now()
     let n = 0
-    for (const k in s.tasks) if (s.tasks[k].due <= now) n++
+    for (const k in s.drill) if (s.drill[k].due <= now) n++
     return n
   })
   const lv = levelOf(xp)
@@ -180,8 +180,8 @@ export function Home() {
               <section className="next">
                 <h2>Minden lecke kész</h2>
                 <p className="muted">
-                  Ebből a tárgyból az összes feladatot megoldottad. Az Ismétlés fülön a gyengébb feladatokat
-                  gyakorolhatod újra.
+                  Ebből a tárgyból az összes feladatot megoldottad. A tananyag feladatait az Ismétlés fülön
+                  gyakorolhatod tovább.
                 </p>
               </section>
             )}

@@ -31,7 +31,7 @@ export default function Profile() {
   const [installOpen, setInstallOpen] = useState(false)
   const streak = liveStreak(s)
   const lvl = levelOf(s.xp)
-  const done = Object.values(s.tasks)
+  const done = Object.values({ ...s.tasks, ...s.drill })
   const acc = done.length ? Math.round((done.reduce((a, p) => a + p.s, 0) / done.length) * 100) : 0
 
   const week = Array.from({ length: 7 }, (_, k) => {

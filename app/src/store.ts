@@ -16,6 +16,12 @@ export interface TaskProgress {
   ef: number
 }
 
+/** A task practised in a study topic, with the topic it belongs to. */
+export interface Drill extends TaskProgress {
+  /** topic key, "subject:topicId" */
+  k: string
+}
+
 /** How the learner rated themselves during onboarding; changes the lesson order. */
 export type Skill = 'kezdo' | 'atlag' | 'eros'
 
@@ -47,6 +53,8 @@ export interface State {
   learned: Record<string, number>
   /** practice inside a study topic, kept apart from the course: "subject:topicId" -> taskId -> best score */
   practice: Record<string, Record<string, number>>
+  /** review schedule of tasks practised in study topics; this is what Ismétlés works from */
+  drill: Record<string, Drill>
   /** subjects whose practice was opened before finishing the study notes */
   skipStudy: Partial<Record<SubjectId, number>>
 }
@@ -76,6 +84,7 @@ function fresh(): State {
     notes: {},
     learned: {},
     practice: {},
+    drill: {},
     skipStudy: {},
   }
 }
@@ -203,10 +212,9 @@ export function taskXp(score: number, pts?: number) {
   return Math.round((5 + 10 * score) * weight)
 }
 
-/** Record a graded answer (score 0..1) and update the SM-2 style schedule. Returns the new interval in days. */
-export function gradeTask(id: string, score: number) {
+/** SM-2 style update of a task's progress for a new score (0..1). */
+function schedule(prev: TaskProgress | undefined, score: number): TaskProgress {
   const now = Date.now()
-  const prev = state.tasks[id]
   const q = Math.round(score * 5) // 0..5
   let ef = prev?.ef ?? 2.5
   let iv = prev?.iv ?? 0
@@ -214,7 +222,7 @@ export function gradeTask(id: string, score: number) {
   if (q < 3) iv = 1
   else if (!iv) iv = q === 5 ? 4 : 2
   else iv = Math.round(iv * ef)
-  const tp: TaskProgress = {
+  return {
     s: score,
     b: Math.max(prev?.b ?? 0, score),
     c: (prev?.c ?? 0) + 1,
@@ -223,8 +231,12 @@ export function gradeTask(id: string, score: number) {
     ef,
     due: now + iv * 86400000,
   }
+}
+
+/** Record a graded answer in the Gyakorlás course. */
+export function gradeTask(id: string, score: number) {
+  const tp = schedule(state.tasks[id], score)
   setState((s) => ({ tasks: { ...s.tasks, [id]: tp } }))
-  return iv
 }
 
 export function saveNote(id: string, text: string) {
@@ -263,12 +275,20 @@ export function setLearned(key: string, on: boolean) {
   })
 }
 
-/** Record a task answered while practising a study topic. It counts for the topic, not for the course or review. */
+/**
+ * Record a task practised from the study notes (in a topic or in Ismétlés). It counts for its topic and is
+ * scheduled for review, but does not move the Gyakorlás course. Returns the next review in days.
+ */
 export function gradePractice(topic: string, id: string, score: number) {
+  const tp = schedule(state.drill[id], score)
   setState((s) => {
     const prev = s.practice[topic] ?? {}
-    return { practice: { ...s.practice, [topic]: { ...prev, [id]: Math.max(prev[id] ?? 0, score) } } }
+    return {
+      practice: { ...s.practice, [topic]: { ...prev, [id]: Math.max(prev[id] ?? 0, score) } },
+      drill: { ...s.drill, [id]: { ...tp, k: topic } },
+    }
   })
+  return tp.iv
 }
 
 /** Open (or close again) a subject's practice without finishing its study notes. */

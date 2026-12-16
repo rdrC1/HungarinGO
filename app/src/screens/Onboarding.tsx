@@ -297,7 +297,8 @@ function PlanStep({ d }: { d: Draft }) {
       <h1>{d.name.trim() ? `${d.name.trim()}, ez a terved` : 'Ez a terved'}</h1>
       <p className="ob-sub">
         Először a tananyagot veszed végig, témánként, mindegyikhez valódi érettségi feladatokkal. Ha egy tárgy minden
-        témája megvan, megnyílik a gyakorlás: leckék a régi érettségikből, ismétléssel.
+        témája megvan, megnyílik a gyakorlás: leckék a régi érettségikből. Amit a témáknál elrontasz, az Ismétlésben
+        visszajön.
       </p>
       {!rows && <div className="spinner" />}
       {rows && (

@@ -43,8 +43,8 @@ function useTheme() {
 }
 
 /* -------- starting a lesson from anywhere -------- */
-/** practice: a study topic key, so the results count for that topic instead of the course */
-type Start = (ids: string[], title: string, practice?: string) => Promise<void>
+/** practice: task id -> study topic key, so the results count for those topics (and Ismétlés) instead of the course */
+type Start = (ids: string[], title: string, practice?: Record<string, string>) => Promise<void>
 const LessonCtx = createContext<Start>(async () => {})
 export const useStartLesson = () => useContext(LessonCtx)
 
@@ -55,13 +55,13 @@ export default function App() {
   const [lesson, setLesson] = useState<{
     items: LessonItem[]
     title: string
-    practice?: string
+    practice?: Record<string, string>
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const due = useStore((s) => {
     const now = Date.now()
     let n = 0
-    for (const k in s.tasks) if (s.tasks[k].due <= now) n++
+    for (const k in s.drill) if (s.drill[k].due <= now) n++
     return n
   })
 

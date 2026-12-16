@@ -15,7 +15,7 @@ interface Result {
   score: number
   detail: string
   xp: number
-  /** next review in days; null when practising a study topic (no review schedule) */
+  /** next review in days; null in the Gyakorlás course (no review schedule) */
   days: number | null
 }
 
@@ -39,8 +39,8 @@ export default function Lesson({
 }: {
   items: LessonItem[]
   title: string
-  /** study topic key: results count for that topic only, not for the course or review */
-  practice?: string
+  /** practice from the study notes: task id -> topic key. Results count for those topics and their review, not for the course */
+  practice?: Record<string, string>
   onExit: () => void
 }) {
   const [i, setI] = useState(0)
@@ -87,8 +87,9 @@ export default function Lesson({
   const grade = (score: number, detail: string) => {
     if (!task) return
     let days: number | null = null
-    if (practice) gradePractice(practice, task.id, score)
-    else days = gradeTask(task.id, score)
+    const topic = practice?.[task.id]
+    if (topic) days = gradePractice(topic, task.id, score)
+    else if (!practice) gradeTask(task.id, score)
     const xp = taskXp(score, task.pts)
     addXp(xp)
     setEarned((e) => e + xp)

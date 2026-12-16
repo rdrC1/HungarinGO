@@ -118,3 +118,26 @@ export function useGate(subject: SubjectId | undefined, level: Level | undefined
 
 /** "a matek", "az angol": the Hungarian definite article for a word. */
 export const withArticle = (w: string) => `${/^[aáeéiíoóöőuúüű]/i.test(w) ? 'az' : 'a'} ${w}`
+
+/**
+ * Pick up to n tasks from topic pools, preferring ones not practised yet. entries: [pool entry, topic key].
+ * Returns the lesson ids (source texts in front of the tasks that need them) and each task's topic.
+ */
+export function pickTasks(entries: [string, string][], seen: (id: string) => boolean, n = 4) {
+  const fresh = entries.filter(([e]) => !seen(e.split('@')[0]))
+  const src = [...(fresh.length >= n ? fresh : entries)]
+  for (let i = src.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[src[i], src[j]] = [src[j], src[i]]
+  }
+  const ids: string[] = []
+  const topics: Record<string, string> = {}
+  for (const [e, k] of src.slice(0, n)) {
+    const [id, ctx] = e.split('@')
+    if (ids.includes(id)) continue
+    if (ctx && !ids.includes(ctx)) ids.push(ctx)
+    ids.push(id)
+    topics[id] = k
+  }
+  return { ids, topics }
+}
