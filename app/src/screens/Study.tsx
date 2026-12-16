@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { warmTasks } from '../preload'
 import { LEVELS, SUBJECTS, SUBJECT_ORDER, daysToExam } from '../data'
 import { setLearned, setSkipStudy, setState, useStore } from '../store'
 import { Icon } from '../icons'
@@ -353,6 +354,20 @@ function TopicPage({
   const next = at >= 0 && at < flat.length - 1 ? flat[at + 1] : null
   const sections = topic.s.filter((s) => level === 'emelt' || !s.e)
   const pool = topicPool(topic, level)
+  // the next practice set is picked ahead, so its exam texts can load before the button is pressed
+  const triedCount = Object.keys(tried).length
+  const pick = useMemo(
+    () =>
+      pickTasks(
+        pool.map((e) => [e, key]),
+        (id) => tried[id] !== undefined,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, level, triedCount],
+  )
+  useEffect(() => {
+    if (pick.ids.length) warmTasks(pick.ids, true)
+  }, [pick])
   const scores = pool.map((e) => tried[e.split('@')[0]]).filter((v) => v !== undefined)
   const avg = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) : 0
 
@@ -404,13 +419,7 @@ function TopicPage({
         {pool.length > 0 && (
           <button
             className="btn block secondary"
-            onClick={() => {
-              const { ids, topics } = pickTasks(
-                pool.map((e) => [e, key]),
-                (id) => tried[id] !== undefined,
-              )
-              start(ids, `Gyakorlás: ${topic.title}`, topics)
-            }}
+            onClick={() => start(pick.ids, `Gyakorlás: ${topic.title}`, pick.topics)}
           >
             Gyakorold érettségi feladatokon
             <small>

@@ -1,4 +1,4 @@
-import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState, type ComponentType } from 'react'
 import { loadItems, type LessonItem } from './course'
 import { useStore } from './store'
 import { Icon, type IconName } from './icons'
@@ -7,12 +7,23 @@ import { AudioPlayer } from './components/AudioPlayer'
 import { InstallPrompt } from './components/Install'
 import { Home } from './screens/Home'
 import { Review } from './screens/Review'
+import Study from './screens/Study'
+import { warmScreens, warmSubject } from './preload'
 
-const Lesson = lazy(() => import('./components/Lesson'))
-const Onboarding = lazy(() => import('./screens/Onboarding'))
-const Profile = lazy(() => import('./screens/Profile'))
-const Archive = lazy(() => import('./screens/Archive'))
-const Study = lazy(() => import('./screens/Study'))
+/** A lazy screen that, once preloaded, renders straight away instead of flashing the Suspense fallback. */
+function preloadable<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  let Ready: ComponentType<P> | null = null
+  const get = () => load().then((m) => ((Ready = m.default), m))
+  const Lazy = lazy(get)
+  const Screen = (props: P) => (Ready ? <Ready {...props} /> : <Lazy {...props} />)
+  Screen.preload = get
+  return Screen
+}
+
+const Lesson = preloadable(() => import('./components/Lesson'))
+const Onboarding = preloadable(() => import('./screens/Onboarding'))
+const Profile = preloadable(() => import('./screens/Profile'))
+const Archive = preloadable(() => import('./screens/Archive'))
 
 type Route = 'learn' | 'study' | 'review' | 'profile' | 'archive'
 const TABS: { id: Route; label: string; icon: IconName; active: IconName }[] = [
@@ -82,8 +93,19 @@ export default function App() {
     }
   }, [])
 
+  // warm up what the learner is likely to open: their subjects' notes and catalogs, then the other screens
+  const plan = useStore((s) => s.plan)
+  const current = useStore((s) => s.current)
+  useEffect(() => {
+    if (!onboarded) return
+    warmSubject(current, plan[current], true)
+    for (const sub of Object.keys(plan) as (keyof typeof plan)[]) warmSubject(sub, plan[sub])
+    warmScreens([Lesson.preload, Profile.preload, Archive.preload])
+  }, [onboarded, plan, current])
+
   const start = useCallback<Start>(async (ids, title, practice) => {
-    setLoading(true)
+    // preloaded lessons open at once: show the spinner only if loading really takes a while
+    const slow = window.setTimeout(() => setLoading(true), 200)
     try {
       const items = await loadItems(ids)
       if (!items.length) throw new Error('A feladatok nem tölthetők be.')
@@ -92,6 +114,7 @@ export default function App() {
     } catch (e) {
       alert(`Nem sikerült betölteni: ${(e as Error).message}`)
     } finally {
+      clearTimeout(slow)
       setLoading(false)
     }
   }, [])

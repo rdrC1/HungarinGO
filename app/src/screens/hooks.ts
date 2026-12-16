@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { loadCatalog, type Catalog } from '../data'
+import { loadCatalog, peekCatalog, type Catalog } from '../data'
 import { buildCourse, type Course } from '../course'
 import { useStore } from '../store'
 import type { Level, SubjectId } from '../types'
@@ -11,8 +11,9 @@ export function useCatalog(subject: SubjectId | undefined, level: Level | undefi
     error: null,
   })
   const key = subject && level ? `${subject}-${level}` : ''
+  const cached = subject && level ? peekCatalog(subject, level) : undefined
   useEffect(() => {
-    if (!subject || !level) return
+    if (!subject || !level || peekCatalog(subject, level)) return
     let alive = true
     loadCatalog(subject, level).then(
       (cat) => alive && setState({ key: `${subject}-${level}`, cat, error: null }),
@@ -22,6 +23,7 @@ export function useCatalog(subject: SubjectId | undefined, level: Level | undefi
       alive = false
     }
   }, [subject, level])
+  if (cached) return { key, cat: cached, error: null }
   return state.key === key ? state : { key, cat: null, error: null }
 }
 

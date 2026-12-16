@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { CropZoom } from './CropZoom'
 import type { Region } from '../types'
 import { Icon } from '../icons'
 import { Sheet } from './ui'
 import './pdf.css'
 
-// pdf.js is large: load it only when a PDF is first shown
-const pdfMod = () => import('../pdf')
+// pdf.js is large: load it only when a PDF is first shown (or preloaded for an open lesson)
+type PdfModule = typeof import('../pdf')
+let loaded: PdfModule | null = null
+const pdfMod = () => import('../pdf').then((m) => (loaded = m))
+
+/** Width crops were last drawn at: preloading renders upcoming crops at the same size. */
+let lastCropWidth = 0
+export const cropWidth = () => lastCropWidth
 const getPdf = (url: string) => pdfMod().then((m) => m.getPdf(url))
 const renderRegion = (...a: Parameters<typeof import('../pdf').renderRegion>) =>
   pdfMod().then((m) => m.renderRegion(...a))
@@ -39,12 +47,36 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const
 }
 
-/** Renders one cropped rectangle of a PDF page. */
-export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; onOpen?: () => void }) {
+/** Renders one cropped rectangle of a PDF page; tapping it opens a zoomable view of just that crop. */
+export function PdfCrop({
+  url,
+  region,
+  title = 'Eredeti feladatlap',
+  onFull,
+}: {
+  url: string
+  region: Region
+  title?: string
+  /** open the whole document at this place (offered inside the zoom view) */
+  onFull?: () => void
+}) {
+  const [zoom, setZoom] = useState(false)
   const [wrap, w] = useWidth<HTMLDivElement>()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [x0, y0, x1, y1] = region.r
+  // already rendered (preloaded or seen before)? draw it before the first paint
+  useLayoutEffect(() => {
+    const el = wrap.current
+    const c = canvas.current
+    if (!el || !c || !loaded) return
+    const width = el.clientWidth // same box the ResizeObserver reports (inside the border)
+    if (width && loaded.drawCached(c, url, region.p, region.r, width)) setState('ok')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, region.p, x0, y0, x1, y1])
+  useEffect(() => {
+    if (w) lastCropWidth = w
+  }, [w])
   useEffect(() => {
     if (!w || !canvas.current) return
     let alive = true
@@ -61,15 +93,28 @@ export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; 
   }, [url, region.p, x0, y0, x1, y1, w])
   return (
     <div
-      className={`pdf-crop${onOpen ? ' tappable' : ''}${state === 'loading' ? ' loading' : ''}`}
+      className={`pdf-crop tappable${state === 'loading' ? ' loading' : ''}`}
       ref={wrap}
-      onClick={onOpen}
-      role={onOpen ? 'button' : undefined}
-      aria-label={onOpen ? 'Megnyitás a teljes dokumentumban' : undefined}
+      onClick={() => state !== 'error' && setZoom(true)}
+      role="button"
+      aria-label="Nagyítás"
       style={{ aspectRatio: state === 'ok' ? undefined : `${x1 - x0} / ${y1 - y0}` }}
     >
       {state === 'error' && <div className="empty">A PDF nem tölthető be.</div>}
       <canvas ref={canvas} style={{ display: state === 'error' ? 'none' : 'block' }} />
+      {zoom &&
+        createPortal(
+          <CropZoom
+            url={url}
+            page={region.p}
+            rect={region.r}
+            source={() => (state === 'ok' ? canvas.current : null)}
+            title={title}
+            onClose={() => setZoom(false)}
+            onFull={onFull}
+          />,
+          document.body,
+        )}
     </div>
   )
 }
@@ -77,17 +122,19 @@ export function PdfCrop({ url, region, onOpen }: { url: string; region: Region; 
 export function PdfCrops({
   regions,
   urlFor,
-  onOpen,
+  title,
+  onFull,
 }: {
   regions: Region[]
   urlFor: (doc: string) => string | null
-  onOpen?: (r: Region) => void
+  title?: string
+  onFull?: (r: Region) => void
 }) {
   return (
     <>
       {regions.map((r, i) => {
         const url = urlFor(r.d)
-        return url ? <PdfCrop key={i} url={url} region={r} onOpen={onOpen && (() => onOpen(r))} /> : null
+        return url ? <PdfCrop key={i} url={url} region={r} title={title} onFull={onFull && (() => onFull(r))} /> : null
       })}
     </>
   )

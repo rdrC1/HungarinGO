@@ -84,3 +84,80 @@
 [data-theme='dark'] .pdf-page canvas {
   filter: brightness(0.9);
 }
+
+/* zoom view of one crop */
+.zoom-view {
+  position: fixed;
+  inset: 0;
+  z-index: 65; /* above sheets and the audio bar */
+  display: flex;
+  flex-direction: column;
+  background: #121311;
+  animation: fade-in 0.18s var(--ease-out);
+}
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px
+    max(8px, env(safe-area-inset-left));
+  color: #f2f1ec;
+}
+.zoom-bar .iconbtn {
+  color: #f2f1ec;
+}
+.zoom-bar .iconbtn:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.zoom-bar .iconbtn:disabled {
+  opacity: 0.35;
+}
+.zoom-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 650;
+}
+.zoom-full {
+  margin-left: 4px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 10px;
+  background: none;
+  color: #f2f1ec;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.zoom-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-in;
+}
+.zoom-stage.zoomed {
+  cursor: grab;
+}
+.zoom-stage.zoomed:active {
+  cursor: grabbing;
+}
+.zoom-stage canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 8px 40px rgb(0 0 0 / 0.4);
+  will-change: transform;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

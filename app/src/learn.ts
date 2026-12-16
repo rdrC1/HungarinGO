@@ -44,12 +44,17 @@ export interface Notes {
 }
 
 const cache = new Map<SubjectId, Promise<Notes>>()
+const ready = new Map<SubjectId, Notes>()
+/** Notes that have already arrived, so screens can render them in the first frame. */
+export const peekNotes = (subject: SubjectId | undefined) => (subject ? ready.get(subject) : undefined)
 export function loadNotes(subject: SubjectId) {
   let p = cache.get(subject)
   if (!p) {
-    p = fetch(`${DATA}learn/${subject}.json`).then((r) => {
+    p = fetch(`${DATA}learn/${subject}.json`).then(async (r) => {
       if (!r.ok) throw new Error(`${subject}: ${r.status}`)
-      return r.json()
+      const n: Notes = await r.json()
+      ready.set(subject, n)
+      return n
     })
     p.catch(() => cache.delete(subject))
     cache.set(subject, p)
@@ -59,12 +64,12 @@ export function loadNotes(subject: SubjectId) {
 
 export function useNotes(subject: SubjectId | undefined) {
   const [state, setS] = useState<{ subject?: SubjectId; notes: Notes | null; error: boolean }>({
-    subject,
     notes: null,
     error: false,
   })
+  const cached = peekNotes(subject)
   useEffect(() => {
-    if (!subject) return
+    if (!subject || peekNotes(subject)) return
     let alive = true
     loadNotes(subject).then(
       (notes) => alive && setS({ subject, notes, error: false }),
@@ -74,6 +79,7 @@ export function useNotes(subject: SubjectId | undefined) {
       alive = false
     }
   }, [subject])
+  if (cached) return { subject, notes: cached, error: false }
   return state.subject === subject ? state : { subject, notes: null, error: false }
 }
 

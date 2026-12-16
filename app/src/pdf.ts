@@ -36,43 +36,94 @@ function slot<T>(job: () => Promise<T>): Promise<T> {
   })
 }
 
-/**
- * Render a rectangle of a PDF page into a canvas at a crisp device resolution.
- * rect is in PDF points with a top-left origin (as produced by the data pipeline).
- */
+type Rect = [number, number, number, number]
+
+/* Recently drawn crops, so a crop that was preloaded (or seen before) appears in the first frame. */
+const LIMIT = 10
+const drawn = new Map<string, HTMLCanvasElement>()
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2)
+const keyOf = (url: string, page: number, rect: Rect | null, cssWidth: number) =>
+  `${url}|${page}|${rect?.join(',') ?? 'all'}|${Math.round(cssWidth)}|${dpr()}`
+function remember(key: string, c: HTMLCanvasElement) {
+  drawn.delete(key)
+  drawn.set(key, c)
+  while (drawn.size > LIMIT) drawn.delete(drawn.keys().next().value!)
+}
+
+function show(canvas: HTMLCanvasElement, off: HTMLCanvasElement, cssWidth: number) {
+  canvas.width = off.width
+  canvas.height = off.height
+  canvas.style.width = `${cssWidth}px`
+  canvas.style.height = `${(cssWidth * off.height) / off.width}px`
+  canvas.getContext('2d')!.drawImage(off, 0, 0)
+}
+
+/** Draw a crop at once if it is already rendered at this size. */
+export function drawCached(canvas: HTMLCanvasElement, url: string, page: number, rect: Rect | null, cssWidth: number) {
+  const key = keyOf(url, page, rect, cssWidth)
+  const off = drawn.get(key)
+  if (!off) return false
+  remember(key, off)
+  show(canvas, off, cssWidth)
+  return true
+}
+
+/** Render a rectangle of a PDF page off-screen (rect in PDF points, top-left origin) at a crisp device resolution. */
+async function paint(
+  url: string,
+  pageIndex: number,
+  rect: Rect | null,
+  cssWidth: number,
+  isAlive: () => boolean,
+  keep = true,
+) {
+  const key = keyOf(url, pageIndex, rect, cssWidth)
+  const hit = drawn.get(key)
+  if (hit) return hit
+  const doc = await getPdf(url)
+  const page = await doc.getPage(pageIndex + 1)
+  if (!isAlive()) return null
+  const base = page.getViewport({ scale: 1 })
+  const [x0, y0, x1, y1] = rect ?? [0, 0, base.width, base.height]
+  const w = x1 - x0
+  const h = y1 - y0
+  const scale = (cssWidth / w) * dpr()
+  const vp = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale })
+  const off = document.createElement('canvas')
+  off.width = Math.ceil(w * scale)
+  off.height = Math.ceil(h * scale)
+  const ctx = off.getContext('2d', { alpha: false })!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, off.width, off.height)
+  await page.render({ canvas: off, canvasContext: ctx, viewport: vp }).promise
+  // whole pages are not kept: the document viewer has many, and they are large
+  if (rect && keep) remember(key, off)
+  return off
+}
+
+/** Render a crop large (for the zoom view): not kept in the cache. Resolves null if it was cancelled. */
+export function renderSharp(url: string, pageIndex: number, rect: Rect, cssWidth: number, isAlive: () => boolean) {
+  return slot(() => (isAlive() ? paint(url, pageIndex, rect, cssWidth, isAlive, false) : Promise.resolve(null)))
+}
+
+/** Render a crop ahead of time so it shows instantly later. */
+export function prerender(url: string, pageIndex: number, rect: Rect, cssWidth: number) {
+  return slot(() => paint(url, pageIndex, rect, cssWidth, () => true))
+}
+
+/** Render a rectangle of a PDF page into a canvas (drawn off-screen first: no blank flash on re-render). */
 export function renderRegion(
   canvas: HTMLCanvasElement,
   url: string,
   pageIndex: number,
-  rect: [number, number, number, number] | null,
+  rect: Rect | null,
   cssWidth: number,
   isAlive: () => boolean = () => true,
 ) {
+  if (drawCached(canvas, url, pageIndex, rect, cssWidth)) return Promise.resolve()
   return slot(async () => {
     if (!isAlive()) return
-    const doc = await getPdf(url)
-    const page = await doc.getPage(pageIndex + 1)
-    if (!isAlive()) return
-    const base = page.getViewport({ scale: 1 })
-    const [x0, y0, x1, y1] = rect ?? [0, 0, base.width, base.height]
-    const w = x1 - x0
-    const h = y1 - y0
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const scale = (cssWidth / w) * dpr
-    const vp = page.getViewport({ scale, offsetX: -x0 * scale, offsetY: -y0 * scale })
-    // draw off-screen, then swap in: no blank flash when re-rendering after a resize
-    const off = document.createElement('canvas')
-    off.width = Math.ceil(w * scale)
-    off.height = Math.ceil(h * scale)
-    const ctx = off.getContext('2d', { alpha: false })!
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, off.width, off.height)
-    await page.render({ canvas: off, canvasContext: ctx, viewport: vp }).promise
-    if (!isAlive()) return
-    canvas.width = off.width
-    canvas.height = off.height
-    canvas.style.width = `${cssWidth}px`
-    canvas.style.height = `${(cssWidth * h) / w}px`
-    canvas.getContext('2d')!.drawImage(off, 0, 0)
+    const off = await paint(url, pageIndex, rect, cssWidth, isAlive)
+    if (off && isAlive()) show(canvas, off, cssWidth)
   })
 }

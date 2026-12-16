@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { warmTasks } from '../preload'
 import { LEVEL_SHORT, SUBJECTS, examIdOf, loadCatalog } from '../data'
 import { useStore, type Drill } from '../store'
 import { Icon } from '../icons'
@@ -44,6 +45,13 @@ export function Review() {
   const due = all.filter(([, p]) => p.due <= now).sort((a, b) => a[1].s - b[1].s)
   const weak = all.filter(([, p]) => p.b < 0.5)
   const soon = all.filter(([, p]) => p.due > now && p.due - now < 86400000 * 2).length
+  const dueIds = due
+    .slice(0, 6)
+    .map(([id]) => id)
+    .join(',')
+  useEffect(() => {
+    if (dueIds) warmTasks(dueIds.split(','), true)
+  }, [dueIds])
 
   const run = async (key: string, items: [string, Drill][], title: string) => {
     setBusy(key)
@@ -133,8 +141,19 @@ function MixedRow({
   const from = got.length ? got : topics
   const entries = from.flatMap((t) => topicPool(t, level).map((e): [string, string] => [e, topicKey(subject, t.id)]))
 
+  // picked ahead so the exam texts are loaded before the row is tapped
+  const drillCount = Object.keys(drill).length
+  const pick = useMemo(
+    () => pickTasks(entries, (id) => !!drill[id], 4),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries.length, got.length, drillCount],
+  )
+  useEffect(() => {
+    if (pick.ids.length) warmTasks(pick.ids)
+  }, [pick])
+
   const go = async () => {
-    const { ids, topics: map } = pickTasks(entries, (id) => !!drill[id], 4)
+    const { ids, topics: map } = pick
     setBusy(subject)
     try {
       await start(ids, `Vegyes · ${SUBJECTS[subject].short}`, map)

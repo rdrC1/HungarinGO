@@ -14,6 +14,7 @@ import { Icon } from '../icons'
 import { Bar, Stats } from '../components/ui'
 import { useStartLesson } from '../App'
 import { useGate, withArticle } from '../learn'
+import { warmTasks } from '../preload'
 import { useCourse, usePlan } from './hooks'
 import './home.css'
 import type { Level, SubjectId } from '../types'
@@ -110,6 +111,10 @@ export function Home() {
   const { course, error } = useCourse(gate.open ? current?.subject : undefined, current?.level)
   const subj = current ? SUBJECTS[current.subject] : null
   const next = course && nextLesson(course, tasks)
+  const nextIds = next?.lesson.ids.join(',')
+  useEffect(() => {
+    if (nextIds) warmTasks(nextIds.split(','), true)
+  }, [nextIds])
   const tabsRef = useRef<HTMLDivElement>(null)
   // keep the selected subject visible when the pills overflow on narrow phones
   useEffect(() => {

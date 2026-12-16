@@ -52,7 +52,7 @@ export default defineConfig({
             // fall back to the copy saved for offline use (same cache as the "offline download" button)
             urlPattern: ({ url }) => /\/data\/(exams\/|index\.json)/.test(url.pathname),
             handler: 'NetworkFirst',
-            options: { cacheName: 'hg-pdf', networkTimeoutSeconds: 4, expiration: { maxEntries: 3000 } },
+            options: { cacheName: 'hg-pdf', networkTimeoutSeconds: 2, expiration: { maxEntries: 3000 } },
           },
           {
             // the official PDFs and recordings never change

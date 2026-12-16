@@ -34,13 +34,18 @@ export interface Catalog {
 }
 
 const catalogs = new Map<string, Promise<Catalog>>()
+const catalogsReady = new Map<string, Catalog>()
+/** A catalog that has already arrived, so screens can render it in the first frame. */
+export const peekCatalog = (subject: SubjectId, level: Level) => catalogsReady.get(`${subject}-${level}`)
 export function loadCatalog(subject: SubjectId, level: Level): Promise<Catalog> {
   const key = `${subject}-${level}`
   let p = catalogs.get(key)
   if (!p) {
-    p = fetch(`${DATA}catalog/${key}.json`).then((r) => {
+    p = fetch(`${DATA}catalog/${key}.json`).then(async (r) => {
       if (!r.ok) throw new Error(`${key}: ${r.status}`)
-      return r.json()
+      const c: Catalog = await r.json()
+      catalogsReady.set(key, c)
+      return c
     })
     p.catch(() => catalogs.delete(key))
     catalogs.set(key, p)

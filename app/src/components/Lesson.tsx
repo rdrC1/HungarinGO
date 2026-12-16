@@ -4,7 +4,8 @@ import type { LessonItem } from '../course'
 import { addXp, getState, gradePractice, gradeTask, levelOf, liveStreak, saveNote, taskXp, useStore } from '../store'
 import type { Exam, Region } from '../types'
 import { Icon } from '../icons'
-import { PdfCrops, PdfViewer } from './Pdf'
+import { PdfCrops, PdfViewer, cropWidth } from './Pdf'
+import { preload, warmItem } from '../preload'
 import { Bar, RichText, Sheet } from './ui'
 import { KeyCheck } from './KeyCheck'
 import { playAudio, useNowPlaying } from './AudioPlayer'
@@ -64,6 +65,19 @@ export default function Lesson({
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 })
   }, [i])
+
+  // while this task is being solved, get the next ones ready: this solution, the next task, then the one after
+  useEffect(() => {
+    preload('pdfjs', () => import('../pdf'), { urgent: true })
+    // crops fill the lesson body's content box (minus their 1px border)
+    const body = scroller.current?.querySelector<HTMLElement>('.lesson-body')
+    const cs = body && getComputedStyle(body)
+    const inner = body && cs ? body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2 : 0
+    const width = cropWidth() || Math.round(inner)
+    warmItem(items[i], width, true)
+    warmItem(items[i + 1], width)
+    warmItem(items[i + 2], 0)
+  }, [i, items])
 
   useEffect(() => {
     if (phase === 'reveal')
@@ -171,7 +185,12 @@ export default function Lesson({
           )}
 
           {orig ? (
-            <PdfCrops regions={task.q} urlFor={urlFor} onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: task.q })} />
+            <PdfCrops
+              regions={task.q}
+              urlFor={urlFor}
+              title={`${examTitle(exam)} · ${task.title || `${task.n} feladat`}`}
+              onFull={(r) => setViewer({ doc: r.d, page: r.p, hl: task.q })}
+            />
           ) : (
             <RichText blocks={task.blocks} className="task-text" />
           )}
@@ -231,7 +250,12 @@ export default function Lesson({
                 solText ? (
                   <RichText blocks={sol.blocks} />
                 ) : (
-                  <PdfCrops regions={sol.r} urlFor={urlFor} onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: sol.r })} />
+                  <PdfCrops
+                    regions={sol.r}
+                    urlFor={urlFor}
+                    title={`Megoldás · ${task.title || `${task.n} feladat`}`}
+                    onFull={(r) => setViewer({ doc: r.d, page: r.p, hl: sol.r })}
+                  />
                 )
               ) : sol?.blocks.length ? (
                 <RichText blocks={sol.blocks} />
@@ -302,7 +326,12 @@ export default function Lesson({
       {ctxOpen && ctxTask && (
         <Sheet title="Forrásszöveg" onClose={() => setCtxOpen(false)}>
           {ctxTask.fig || !ctxTask.blocks.length ? (
-            <PdfCrops regions={ctxTask.q} urlFor={urlFor} onOpen={(r) => setViewer({ doc: r.d, page: r.p, hl: ctxTask.q })} />
+            <PdfCrops
+              regions={ctxTask.q}
+              urlFor={urlFor}
+              title="Forrásszöveg"
+              onFull={(r) => setViewer({ doc: r.d, page: r.p, hl: ctxTask.q })}
+            />
           ) : (
             <RichText blocks={ctxTask.blocks} className="task-text" />
           )}
